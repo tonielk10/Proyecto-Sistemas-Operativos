@@ -55,6 +55,25 @@ static void* hilo_espera(void* arg) {
     return e->esperar_si_pausado() ? reinterpret_cast<void*>(1) : nullptr;
 }
 
+static void* hilo_reemplazo_w(void* arg) {
+    EstadoSimulador* e = static_cast<EstadoSimulador*>(arg);
+    for (int i = 0; i < N; ++i) {
+        e->set_politica_reemplazo(PoliticaReemplazo::LRU);
+        e->set_politica_reemplazo(PoliticaReemplazo::FIFO);
+    }
+    return nullptr;
+}
+
+static void* hilo_reemplazo_r(void* arg) {
+    EstadoSimulador* e = static_cast<EstadoSimulador*>(arg);
+    long invalidos = 0;
+    for (int i = 0; i < N; ++i) {
+        PoliticaReemplazo p = e->leer_politica_reemplazo();
+        if (p != PoliticaReemplazo::FIFO && p != PoliticaReemplazo::LRU) ++invalidos;
+    }
+    return reinterpret_cast<void*>(invalidos);
+}
+
 int main() {
     {
         EstadoSimulador e;
@@ -65,6 +84,8 @@ int main() {
         CHECK(c.quantum == 2);
         CHECK(e.esta_pausado());
         CHECK(!e.apagado());
+        CHECK(e.leer_politica_reemplazo() == PoliticaReemplazo::FIFO);
+        CHECK(c.politica_memoria == PoliticaReemplazo::FIFO);
         std::printf("OK valores por defecto\n");
     }
     {
@@ -127,6 +148,33 @@ int main() {
         e.pausar();
         CHECK(e.esta_pausado());
         std::printf("OK idempotencia de iniciar\n");
+    }
+    {
+        EstadoSimulador e;
+        CHECK(e.leer_politica_reemplazo() == PoliticaReemplazo::FIFO);
+        e.set_politica_reemplazo(PoliticaReemplazo::LRU);
+        CHECK(e.leer_politica_reemplazo() == PoliticaReemplazo::LRU);
+        CHECK(e.leer_config().politica_memoria == PoliticaReemplazo::LRU);
+        e.set_politica_reemplazo(PoliticaReemplazo::FIFO);
+        CHECK(e.leer_politica_reemplazo() == PoliticaReemplazo::FIFO);
+        CHECK(e.leer_config().politica_memoria == PoliticaReemplazo::FIFO);
+        std::printf("OK cambio de politica de reemplazo\n");
+    }
+    {
+        EstadoSimulador e;
+        pthread_t w1, w2, r1, r2;
+        pthread_create(&w1, nullptr, hilo_reemplazo_w, &e);
+        pthread_create(&w2, nullptr, hilo_reemplazo_w, &e);
+        pthread_create(&r1, nullptr, hilo_reemplazo_r, &e);
+        pthread_create(&r2, nullptr, hilo_reemplazo_r, &e);
+        void* inv1 = nullptr;
+        void* inv2 = nullptr;
+        pthread_join(w1, nullptr);
+        pthread_join(w2, nullptr);
+        pthread_join(r1, &inv1);
+        pthread_join(r2, &inv2);
+        CHECK(inv1 == nullptr && inv2 == nullptr);
+        std::printf("OK concurrencia politica de reemplazo\n");
     }
     return 0;
 }
