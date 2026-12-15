@@ -196,6 +196,7 @@ int main() {
         for (int i = 0; i < 200; ++i) {
             s.estado.set_politica(i % 2 == 0 ? Politica::RR : Politica::SRTF, 2);
             s.estado.set_velocidad(1 + (i % 3));
+            s.estado.set_politica_reemplazo(i % 2 == 0 ? PoliticaReemplazo::FIFO : PoliticaReemplazo::LRU);
             usleep(300);
         }
         for (int i = 0; i < 5000 && !s.estado.esta_pausado(); ++i) usleep(1000);
@@ -210,7 +211,170 @@ int main() {
             if (seg.pid != 0) ocupados += seg.fin - seg.inicio;
         }
         CHECK(ocupados == suma);
-        std::printf("OK concurrencia (cambios de politica y velocidad con el motor corriendo)\n");
+        SnapshotHistorial hist = s.memoria.obtener_snapshot_historial();
+        SnapshotRam ram = s.memoria.obtener_snapshot_ram();
+        CHECK(hist.resumen.total_referencias == suma);
+        CHECK(ram.marcos_ocupados == 0);
+        std::printf("OK concurrencia (cambios de politica, reemplazo y velocidad con el motor corriendo)\n");
+    }
+    {
+        // (a) Proceso unico burst = 5, tam_kb = 32: 5 accesos exactos y liberacion al terminar
+        Sistema s;
+        s.estado.set_velocidad(0);
+        s.estado.set_politica(Politica::RR, 2);
+        int pid = s.gestor.crear_proceso("Solo", 5, 2, 32);
+        CHECK(pid > 0);
+        CHECK(correr_hasta_el_final(s));
+
+        TablaPaginas tp;
+        CHECK(s.memoria.obtener_snapshot_tabla(pid, tp));
+        CHECK(tp.secuencia_referencias.size() == 5);
+        CHECK(tp.marcos_asignados == 0);
+
+        SnapshotHistorial hist = s.memoria.obtener_snapshot_historial();
+        CHECK(hist.eventos.size() == 5);
+        CHECK(hist.resumen.total_referencias == 5);
+        for (int i = 0; i < 5; ++i) {
+            CHECK(hist.eventos[i].pid == pid);
+            CHECK(hist.eventos[i].tick == i + 1);
+            CHECK(hist.eventos[i].pagina_solicitada == tp.secuencia_referencias[i]);
+        }
+
+        SnapshotRam ram = s.memoria.obtener_snapshot_ram();
+        CHECK(ram.marcos_ocupados == 0);
+        std::printf("OK MMU proceso unico (5 referencias exactas y liberacion al terminar)\n");
+    }
+    {
+        // (b) Multiprogramacion RR (quantum 2): P1 desalojado conserva sus marcos, libera al finalizar
+        Sistema s;
+        s.estado.set_velocidad(15);
+        s.estado.set_politica(Politica::RR, 2);
+        int p1 = s.gestor.crear_proceso("P1", 4, 2, 24);
+        int p2 = s.gestor.crear_proceso("P2", 4, 2, 24);
+        CHECK(p1 > 0 && p2 > 0);
+
+        s.motor.iniciar_hilo();
+        s.estado.iniciar();
+        for (int i = 0; i < 5000 && s.estado.leer_reloj() < 3; ++i) usleep(1000);
+        CHECK(s.estado.leer_reloj() >= 3);
+        s.estado.pausar();
+        usleep(25000);
+
+        PCB pcb1 = pcb_de(s, p1);
+        CHECK(pcb1.estado != EstadoProceso::TERMINATED);
+        TablaPaginas tp1;
+        CHECK(s.memoria.obtener_snapshot_tabla(p1, tp1));
+        CHECK(tp1.marcos_asignados > 0);
+        SnapshotRam ram_pausa = s.memoria.obtener_snapshot_ram();
+        int marcos_p1 = 0;
+        for (const MarcoFisico& m : ram_pausa.marcos) {
+            if (m.ocupado && m.pid == p1) ++marcos_p1;
+        }
+        CHECK(marcos_p1 == tp1.marcos_asignados && marcos_p1 > 0);
+
+        s.estado.set_velocidad(0);
+        s.estado.iniciar();
+        for (int i = 0; i < 5000 && !s.estado.esta_pausado(); ++i) usleep(1000);
+        CHECK(s.estado.esta_pausado());
+        s.motor.detener_y_unir();
+
+        CHECK(s.memoria.obtener_snapshot_ram().marcos_ocupados == 0);
+        CHECK(s.memoria.obtener_snapshot_historial().resumen.total_referencias == 8);
+        std::printf("OK MMU multiprogramacion RR (desalojo preserva marcos, fin libera)\n");
+    }
+    {
+        // (c) Multiprogramacion SRTF: Job_A expropiado por Job_B conserva sus marcos, libera al finalizar
+        Sistema s;
+        s.estado.set_velocidad(15);
+        s.estado.set_politica(Politica::SRTF, 2);
+        int job_a = s.gestor.registrar_llegada_futura("Job_A", 5, 2, 0, 24);
+        int job_b = s.gestor.registrar_llegada_futura("Job_B", 2, 1, 1, 16);
+        CHECK(job_a > 0 && job_b > 0);
+
+        s.motor.iniciar_hilo();
+        s.estado.iniciar();
+        for (int i = 0; i < 5000 && s.estado.leer_reloj() < 2; ++i) usleep(1000);
+        CHECK(s.estado.leer_reloj() >= 2);
+        s.estado.pausar();
+        usleep(25000);
+
+        PCB pcb_a = pcb_de(s, job_a);
+        CHECK(pcb_a.estado != EstadoProceso::TERMINATED);
+        TablaPaginas tp_a;
+        CHECK(s.memoria.obtener_snapshot_tabla(job_a, tp_a));
+        CHECK(tp_a.marcos_asignados > 0);
+        SnapshotRam ram_pausa = s.memoria.obtener_snapshot_ram();
+        int marcos_a = 0;
+        for (const MarcoFisico& m : ram_pausa.marcos) {
+            if (m.ocupado && m.pid == job_a) ++marcos_a;
+        }
+        CHECK(marcos_a == tp_a.marcos_asignados && marcos_a > 0);
+
+        s.estado.set_velocidad(0);
+        s.estado.iniciar();
+        for (int i = 0; i < 5000 && !s.estado.esta_pausado(); ++i) usleep(1000);
+        CHECK(s.estado.esta_pausado());
+        s.motor.detener_y_unir();
+
+        CHECK(s.memoria.obtener_snapshot_ram().marcos_ocupados == 0);
+        CHECK(s.memoria.obtener_snapshot_historial().resumen.total_referencias == 7);
+        std::printf("OK MMU multiprogramacion SRTF (expropiacion preserva marcos, fin libera)\n");
+    }
+    {
+        // (d) IDLE inicial sin accesos MMU + cambio en caliente FIFO -> LRU
+        Sistema s;
+        s.estado.set_velocidad(0);
+        s.estado.set_politica(Politica::RR, 2);
+        int px = s.gestor.registrar_llegada_futura("X", 2, 3, 3, 16);
+        CHECK(px > 0);
+        CHECK(correr_hasta_el_final(s));
+
+        SnapshotHistorial hist_idle = s.memoria.obtener_snapshot_historial();
+        CHECK(hist_idle.eventos.size() == 2);
+        CHECK(hist_idle.resumen.total_referencias == 2);
+        CHECK(hist_idle.eventos[0].pid == px && hist_idle.eventos[0].tick == 4);
+        CHECK(hist_idle.eventos[1].pid == px && hist_idle.eventos[1].tick == 5);
+        CHECK(s.memoria.obtener_snapshot_ram().marcos_ocupados == 0);
+
+        Sistema s2;
+        s2.estado.set_velocidad(15);
+        s2.estado.set_politica(Politica::RR, 2);
+        s2.estado.set_politica_reemplazo(PoliticaReemplazo::FIFO);
+        int p_hot = s2.gestor.crear_proceso("P_HOT", 5, 2, 32);
+        CHECK(p_hot > 0);
+
+        s2.motor.iniciar_hilo();
+        s2.estado.iniciar();
+        for (int i = 0; i < 5000 && s2.estado.leer_reloj() < 2; ++i) usleep(1000);
+        CHECK(s2.estado.leer_reloj() >= 2);
+        s2.estado.pausar();
+        usleep(25000);
+
+        int ticks_antes = s2.estado.leer_reloj();
+        CHECK(ticks_antes >= 2 && ticks_antes < 5);
+        CHECK(s2.memoria.obtener_snapshot_historial().eventos.size() == static_cast<size_t>(ticks_antes));
+
+        s2.estado.set_politica_reemplazo(PoliticaReemplazo::LRU);
+        s2.estado.set_velocidad(0);
+        s2.estado.iniciar();
+        for (int i = 0; i < 5000 && !s2.estado.esta_pausado(); ++i) usleep(1000);
+        CHECK(s2.estado.esta_pausado());
+        s2.motor.detener_y_unir();
+
+        SnapshotHistorial hist2 = s2.memoria.obtener_snapshot_historial();
+        CHECK(hist2.eventos.size() == 5);
+        CHECK(hist2.resumen.total_referencias == 5);
+        for (int i = 0; i < ticks_antes; ++i) {
+            CHECK(hist2.eventos[i].politica_usada == PoliticaReemplazo::FIFO);
+        }
+        for (int i = ticks_antes; i < 5; ++i) {
+            CHECK(hist2.eventos[i].politica_usada == PoliticaReemplazo::LRU);
+        }
+        CHECK(s2.memoria.obtener_snapshot_ram().marcos_ocupados == 0);
+        TablaPaginas tp_hot;
+        CHECK(s2.memoria.obtener_snapshot_tabla(p_hot, tp_hot));
+        CHECK(tp_hot.marcos_asignados == 0);
+        std::printf("OK MMU IDLE inicial y cambio en caliente FIFO -> LRU\n");
     }
     return 0;
 }
