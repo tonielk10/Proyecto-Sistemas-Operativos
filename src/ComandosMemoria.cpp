@@ -1,6 +1,14 @@
-// ComandosMemoria.cpp - Comandos CLI del subsistema de gestion de memoria (Fase II).
-// Dependencias: Comandos.h, Mensajes.h, ConstantesMemoria.h, ParserEntero.h,
-//               <iomanip>, <iostream>, <sstream>, <string>
+/**
+ * @file ComandosMemoria.cpp
+ * @brief Implementacion de los comandos CLI del subsistema de gestion de memoria (Fase II):
+ *        set_repl, mem, pagetable y pagefaults.
+ *
+ * Invariantes: RAM de 64 KB (8 marcos de 8 KB), cuota de 3 marcos/PID, sin locks anidados
+ * entre EstadoSimulador, TablaProcesos y GestorMemoria, y sin division por cero.
+ * Concurrencia: invocados desde Cli::procesarLinea bajo mutex_salida (Salida.h).
+ * Dependencias: Comandos.h, Mensajes.h, ConstantesMemoria.h, ParserEntero.h,
+ *               <iomanip>, <iostream>, <sstream>, <string>
+ */
 
 #include "../include/Comandos.h"
 #include "../include/ConstantesMemoria.h"
@@ -29,8 +37,14 @@ std::string formatear_secuencia(const std::vector<int>& secuencia) {
 } // namespace
 
 /**
- * Cambia la politica de reemplazo de paginas en EstadoSimulador (FIFO o LRU).
+ * @brief Cambia en caliente la politica de reemplazo de paginas (FIFO o LRU).
+ *
  * Valida aridad exacta (1 argumento) y coincidencia sensible a mayusculas.
+ * Mutex: adquiere internamente el mutex de EstadoSimulador al actualizar la politica;
+ * la salida se imprime bajo mutex_salida adquirido por el bucle del CLI.
+ *
+ * @param args Vector de argumentos; debe contener exactamente "FIFO" o "LRU".
+ * @param ctx Contexto compartido del CLI (accede a ctx.estado).
  */
 void comando_set_repl(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (args.empty()) {
@@ -58,8 +72,14 @@ void comando_set_repl(const std::vector<std::string>& args, ContextoCli& ctx) {
 }
 
 /**
- * Muestra el mapa fisico de los 8 marcos de RAM (64 KB) y la politica de reemplazo activa.
- * Toma snapshots independientes de EstadoSimulador y GestorMemoria sin locks anidados.
+ * @brief Muestra el mapa fisico de los 8 marcos de RAM (64 KB) y la politica activa.
+ *
+ * Invariantes: 64 KB totales, 8 marcos de 8 KB y cuota residente de 3 marcos/proceso.
+ * Mutex: toma snapshots independientes de EstadoSimulador y GestorMemoria::mutex_
+ * sin locks anidados; imprime bajo mutex_salida del CLI.
+ *
+ * @param args Vector de argumentos; debe estar vacio.
+ * @param ctx Contexto compartido del CLI (accede a ctx.estado y ctx.memoria).
  */
 void comando_mem(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (!args.empty()) {
@@ -97,8 +117,14 @@ void comando_mem(const std::vector<std::string>& args, ContextoCli& ctx) {
 }
 
 /**
- * Muestra la tabla de paginas, secuencia de referencias y estado residente de un proceso por PID.
- * Valida aridad/PID entero positivo y consulta snapshots separados sin locks anidados.
+ * @brief Muestra la tabla de paginas, secuencia de referencias y estado residente de un PID.
+ *
+ * Valida aridad (1 argumento) y PID entero positivo en [1, 2147483647].
+ * Mutex: consulta snapshots separados de GestorMemoria::mutex_, TablaProcesos y
+ * EstadoSimulador sin locks anidados; imprime bajo mutex_salida del CLI.
+ *
+ * @param args Vector de argumentos; debe contener un unico PID entero positivo.
+ * @param ctx Contexto compartido del CLI (accede a ctx.memoria, ctx.tabla y ctx.estado).
  */
 void comando_pagetable(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (args.empty()) {
@@ -162,8 +188,16 @@ void comando_pagetable(const std::vector<std::string>& args, ContextoCli& ctx) {
 }
 
 /**
- * Muestra el historial cronologico de accesos a pagina (hits, faults y reemplazos)
- * y el resumen acumulado de memoria desde un snapshot consistente de GestorMemoria.
+ * @brief Muestra el historial cronologico de accesos a pagina (hits, faults y reemplazos)
+ *        y el bloque RESUMEN DE MEMORIA.
+ *
+ * Invariantes: Page Hits + Page Faults == Total Referencias y porcentajes a 1 decimal
+ * sin division por cero cuando Total Referencias == 0.
+ * Mutex: obtiene SnapshotHistorial bajo GestorMemoria::mutex_ (sin locks anidados)
+ * e imprime bajo mutex_salida del CLI.
+ *
+ * @param args Vector de argumentos; debe estar vacio.
+ * @param ctx Contexto compartido del CLI (accede a ctx.memoria).
  */
 void comando_pagefaults(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (!args.empty()) {
