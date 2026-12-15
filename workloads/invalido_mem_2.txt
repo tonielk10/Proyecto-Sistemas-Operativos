@@ -1,0 +1,5 @@
+# Linea valida y errores de TAM_KB (0, negativo y texto)
+Job_Ok, 3, 1, 0, 16
+Job_Cero, 2, 1, 0, 0
+Job_Neg, 2, 1, 1, -8
+Job_Txt, 2, 1, 2, abc

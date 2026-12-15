@@ -1,5 +1,5 @@
 // Traza.h - Parser puro de archivos de trazas de trabajo (sin archivos ni hilos).
-// Formato por linea: NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME
+// Formato por linea: NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME, TAM_KB
 #ifndef TRAZA_H
 #define TRAZA_H
 
@@ -13,6 +13,7 @@ struct EntradaTraza {
     int burst;
     int prioridad;
     int llegada;
+    int tam_kb;
 };
 
 struct ErrorTraza {

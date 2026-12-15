@@ -65,7 +65,7 @@ void comandoLoad(const std::vector<std::string>& args, ContextoCli& ctx) {
     int primero = 0, ultimo = 0;
     for (std::size_t i = 0; i < traza.entradas.size(); ++i) {
         const EntradaTraza& e = traza.entradas[i];
-        int pid = ctx.gestor.registrar_llegada_futura(e.nombre, e.burst, e.prioridad, base + e.llegada);
+        int pid = ctx.gestor.registrar_llegada_futura(e.nombre, e.burst, e.prioridad, base + e.llegada, e.tam_kb);
         if (pid == -1) {
             std::cout << Mensajes::errorGeneral("No se pudo registrar el proceso '" + e.nombre + "'.") << "\n";
             return;
