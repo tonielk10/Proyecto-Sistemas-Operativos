@@ -22,6 +22,7 @@ Cli::Cli(ContextoCli& ctx) : ctx_(ctx) {
     comandos_["set_repl"] = comando_set_repl;
     comandos_["mem"] = comando_mem;
     comandos_["pagetable"] = comando_pagetable;
+    comandos_["pagefaults"] = comando_pagefaults;
     comandos_["gantt"] = comandoGantt;
     comandos_["stats"] = comandoStats;
 }

@@ -160,3 +160,67 @@ void comando_pagetable(const std::vector<std::string>& args, ContextoCli& ctx) {
     out << borde << "\n";
     std::cout << out.str();
 }
+
+/**
+ * Muestra el historial cronologico de accesos a pagina (hits, faults y reemplazos)
+ * y el resumen acumulado de memoria desde un snapshot consistente de GestorMemoria.
+ */
+void comando_pagefaults(const std::vector<std::string>& args, ContextoCli& ctx) {
+    if (!args.empty()) {
+        std::cout << Mensajes::errorSintaxis("Este comando no recibe parametros.", Mensajes::USO_PAGEFAULTS)
+                  << "\n";
+        return;
+    }
+
+    const SnapshotHistorial historial = ctx.memoria.obtener_snapshot_historial();
+    std::ostringstream out;
+
+    if (historial.eventos.empty()) {
+        out << Mensajes::mensajeInfo("No hay eventos de memoria registrados.") << "\n";
+    } else {
+        for (const EventoMemoria& ev : historial.eventos) {
+            out << "[Tick " << ev.tick << "] PID " << ev.pid << " (" << ev.nombre_proceso
+                << ") -> Ref Pag " << ev.pagina_solicitada << " : ";
+
+            switch (ev.tipo) {
+                case TipoEventoMemoria::PAGE_HIT:
+                    out << "PAGE HIT -> En Marco " << ev.marco_asignado;
+                    break;
+                case TipoEventoMemoria::PAGE_FAULT_ASIGNACION:
+                    out << "PAGE FAULT -> Asignado Marco " << ev.marco_asignado;
+                    break;
+                case TipoEventoMemoria::PAGE_FAULT_REEMPLAZO:
+                    out << "PAGE FAULT (Cuota llena) -> REEMPLAZO "
+                        << nombrePoliticaReemplazo(ev.politica_usada)
+                        << ": Sale Pag " << ev.pagina_victima
+                        << " (Marco " << ev.marco_asignado << "), Entra Pag "
+                        << ev.pagina_solicitada;
+                    break;
+                case TipoEventoMemoria::PAGE_FAULT_REEMPLAZO_GLOBAL:
+                    // shortcut: reutiliza formato de reemplazo aclarando RAM llena si un futuro modo global emite este tipo
+                    out << "PAGE FAULT (RAM llena) -> REEMPLAZO "
+                        << nombrePoliticaReemplazo(ev.politica_usada)
+                        << ": Sale Pag " << ev.pagina_victima
+                        << " (Marco " << ev.marco_asignado << "), Entra Pag "
+                        << ev.pagina_solicitada;
+                    break;
+                case TipoEventoMemoria::PAGE_FAULT_SIN_MARCO:
+                    out << "PAGE FAULT -> Sin marco disponible";
+                    break;
+            }
+            out << "\n";
+        }
+    }
+
+    const ResumenMemoria& r = historial.resumen;
+    out << "RESUMEN DE MEMORIA:\n"
+        << std::left << std::fixed << std::setprecision(1)
+        << std::setw(18) << "Total Referencias" << ": " << r.total_referencias << "\n"
+        << std::setw(18) << "Page Hits" << ": " << r.total_hits
+        << " (" << r.porcentaje_hits() << "%)\n"
+        << std::setw(18) << "Page Faults" << ": " << r.total_faults
+        << " (" << r.porcentaje_faults() << "%)\n"
+        << std::setw(18) << "Total Reemplazos" << ": " << r.total_reemplazos << "\n";
+
+    std::cout << out.str();
+}
