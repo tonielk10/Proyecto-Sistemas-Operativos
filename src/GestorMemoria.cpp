@@ -77,6 +77,141 @@ bool GestorMemoria::registrar_proceso(int pid,
     return true;
 }
 
+bool GestorMemoria::acceder_pagina(int pid,
+                                   int indice_ref,
+                                   int tick_evento,
+                                   PoliticaReemplazo politica,
+                                   EventoMemoria* evento_out) {
+    Cerrojo lock(mutex_);
+
+    auto it = tablas_.find(pid);
+    if (it == tablas_.end()) {
+        return false;
+    }
+
+    TablaPaginas& tabla = it->second;
+    if (indice_ref < 0 ||
+        static_cast<std::size_t>(indice_ref) >= tabla.secuencia_referencias.size()) {
+        return false;
+    }
+
+    const int pagina = tabla.secuencia_referencias[static_cast<std::size_t>(indice_ref)];
+    if (pagina < 0 || pagina >= tabla.total_paginas ||
+        static_cast<std::size_t>(pagina) >= tabla.entradas.size()) {
+        return false;
+    }
+
+    EntradaPagina& entrada = tabla.entradas[static_cast<std::size_t>(pagina)];
+    EventoMemoria evento;
+    evento.tick = tick_evento;
+    evento.pid = pid;
+    evento.nombre_proceso = tabla.nombre_proceso;
+    evento.pagina_solicitada = pagina;
+    evento.politica_usada = politica;
+
+    ++resumen_.total_referencias;
+
+    if (entrada.presente) {
+        entrada.tick_ultimo_uso = tick_evento;
+        ++resumen_.total_hits;
+        evento.tipo = TipoEventoMemoria::PAGE_HIT;
+        evento.marco_asignado = entrada.marco_fisico;
+        evento.pagina_victima = -1;
+    } else {
+        ++resumen_.total_faults;
+        const int marco_libre =
+            (tabla.marcos_asignados < MAX_MARCOS_POR_PROCESO) ? buscar_marco_libre() : -1;
+
+        if (marco_libre != -1) {
+            MarcoFisico& marco = marcos_[static_cast<std::size_t>(marco_libre)];
+            marco.ocupado = true;
+            marco.pid = pid;
+            marco.pagina_logica = pagina;
+
+            entrada.presente = true;
+            entrada.marco_fisico = marco_libre;
+            entrada.tick_carga = tick_evento;
+            entrada.tick_ultimo_uso = tick_evento;
+
+            ++tabla.marcos_asignados;
+            evento.tipo = TipoEventoMemoria::PAGE_FAULT_ASIGNACION;
+            evento.marco_asignado = marco_libre;
+            evento.pagina_victima = -1;
+        } else {
+            const int idx_victima = (tabla.marcos_asignados > 0)
+                                        ? seleccionar_victima_local(tabla, politica)
+                                        : -1;
+            if (idx_victima >= 0) {
+                EntradaPagina& victima = tabla.entradas[static_cast<std::size_t>(idx_victima)];
+                const int marco_reusado = victima.marco_fisico;
+                const int pagina_victima = victima.pagina_logica;
+
+                victima.presente = false;
+                victima.marco_fisico = -1;
+
+                MarcoFisico& marco = marcos_[static_cast<std::size_t>(marco_reusado)];
+                marco.ocupado = true;
+                marco.pid = pid;
+                marco.pagina_logica = pagina;
+
+                entrada.presente = true;
+                entrada.marco_fisico = marco_reusado;
+                entrada.tick_carga = tick_evento;
+                entrada.tick_ultimo_uso = tick_evento;
+
+                ++resumen_.total_reemplazos;
+                evento.tipo = TipoEventoMemoria::PAGE_FAULT_REEMPLAZO;
+                evento.marco_asignado = marco_reusado;
+                evento.pagina_victima = pagina_victima;
+            } else {
+                evento.tipo = TipoEventoMemoria::PAGE_FAULT_SIN_MARCO;
+                evento.marco_asignado = -1;
+                evento.pagina_victima = -1;
+            }
+        }
+    }
+
+    eventos_.push_back(evento);
+    if (evento_out != nullptr) {
+        *evento_out = evento;
+    }
+    return true;
+}
+
+int GestorMemoria::buscar_marco_libre() const {
+    for (int i = 0; i < TOTAL_MARCOS; ++i) {
+        if (!marcos_[static_cast<std::size_t>(i)].ocupado) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int GestorMemoria::seleccionar_victima_local(const TablaPaginas& tabla,
+                                             PoliticaReemplazo politica) const {
+    int idx_victima = -1;
+    for (std::size_t i = 0; i < tabla.entradas.size(); ++i) {
+        const EntradaPagina& e = tabla.entradas[i];
+        if (!e.presente) {
+            continue;
+        }
+        if (idx_victima == -1) {
+            idx_victima = static_cast<int>(i);
+            continue;
+        }
+        const EntradaPagina& actual = tabla.entradas[static_cast<std::size_t>(idx_victima)];
+        const int metric_e =
+            (politica == PoliticaReemplazo::FIFO) ? e.tick_carga : e.tick_ultimo_uso;
+        const int metric_actual =
+            (politica == PoliticaReemplazo::FIFO) ? actual.tick_carga : actual.tick_ultimo_uso;
+        if (metric_e < metric_actual ||
+            (metric_e == metric_actual && e.pagina_logica < actual.pagina_logica)) {
+            idx_victima = static_cast<int>(i);
+        }
+    }
+    return idx_victima;
+}
+
 void GestorMemoria::liberar_proceso(int pid) {
     Cerrojo lock(mutex_);
 
