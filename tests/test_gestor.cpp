@@ -13,10 +13,14 @@
 //
 // Las pruebas de transiciones invalidas imprimen "[ERROR INTERNO] ..." en stderr a proposito.
 #include "../include/ColaListos.h"
+#include "../include/ContextoCli.h"
 #include "../include/EstadoSimulador.h"
+#include "../include/GestorMemoria.h"
 #include "../include/GestorProcesos.h"
 #include "../include/ListaLlegadas.h"
+#include "../include/Motor.h"
 #include "../include/PCB.h"
+#include "../include/RegistroGantt.h"
 #include "../include/TablaProcesos.h"
 
 #include <pthread.h>
@@ -42,7 +46,8 @@ struct Sistema {
     TablaProcesos tabla;
     ColaListos cola;
     ListaLlegadas llegadas;
-    GestorProcesos gestor{estado, tabla, cola, llegadas};
+    GestorMemoria memoria;
+    GestorProcesos gestor{estado, tabla, cola, llegadas, memoria};
 };
 
 static EstadoProceso estado_de(const TablaProcesos& t, int pid) {
@@ -207,6 +212,66 @@ int main() {
         CHECK(s.gestor.ultimo_pid() == TOTAL);
         CHECK(s.cola.vacia());
         std::printf("OK concurrencia (%d procesos, 4 creadores + 1 consumidor)\n", TOTAL);
+    }
+    {
+        Sistema s;
+        int pid = s.gestor.crear_proceso("p_mem", 5, 2, 32);
+        CHECK(pid == 1);
+        PCB p(0, "", 0, 0, 0);
+        CHECK(s.tabla.obtener(pid, p));
+        CHECK(p.PID == pid && p.nombre == "p_mem" && p.tiempo_rafaga == 5 && p.prioridad == 2);
+
+        TablaPaginas tp;
+        CHECK(s.memoria.obtener_snapshot_tabla(pid, tp));
+        CHECK(tp.pid == pid && tp.nombre_proceso == "p_mem");
+        CHECK(tp.tam_kb == 32 && tp.total_paginas == 4);
+        CHECK(tp.secuencia_referencias.size() == 5 && tp.marcos_asignados == 0);
+
+        CHECK(s.gestor.crear_proceso("bad0", 3, 2, 0) == -1);
+        CHECK(s.gestor.crear_proceso("bad_neg", 3, 2, -8) == -1);
+        CHECK(s.gestor.crear_proceso("bad_max", 3, 2, TAM_KB_MAX + 1) == -1);
+        CHECK(s.gestor.ultimo_pid() == 1);
+        CHECK(s.tabla.tamano() == 1);
+        std::printf("OK crear_proceso integra TablaPaginas y valida tam_kb sin huecos\n");
+    }
+    {
+        Sistema s;
+        int pid = s.gestor.registrar_llegada_futura("p_fut", 4, 1, 10, 24);
+        CHECK(pid == 1);
+        CHECK(s.gestor.registrar_llegada_futura("p_bad", 4, 1, 10, 0) == -1);
+        CHECK(s.gestor.registrar_llegada_futura("p_bad2", 4, 1, 10, TAM_KB_MAX + 1) == -1);
+        CHECK(s.gestor.ultimo_pid() == 1);
+
+        PCB p(0, "", 0, 0, 0);
+        CHECK(s.tabla.obtener(pid, p));
+        CHECK(p.estado == EstadoProceso::NEW && p.tiempo_llegada == 10);
+
+        TablaPaginas tp;
+        CHECK(s.memoria.obtener_snapshot_tabla(pid, tp));
+        CHECK(tp.pid == pid && tp.tam_kb == 24 && tp.total_paginas == 3);
+        CHECK(tp.secuencia_referencias.size() == 4 && tp.marcos_asignados == 0);
+        std::printf("OK registrar_llegada_futura registra TablaPaginas antes de start\n");
+    }
+    {
+        EstadoSimulador estado;
+        TablaProcesos tabla;
+        ColaListos cola;
+        ListaLlegadas llegadas;
+        GestorMemoria memoria;
+        GestorProcesos gestor(estado, tabla, cola, llegadas, memoria);
+        RegistroGantt gantt;
+        Motor motor(estado, tabla, cola, llegadas, gestor, gantt, memoria);
+        ContextoCli ctx{estado, tabla, cola, llegadas, gestor, memoria};
+        ctx.gantt = &gantt;
+
+        motor.iniciar_hilo();
+        int pid = ctx.gestor.crear_proceso("p_ciclo", 3, 2, 16);
+        CHECK(pid == 1);
+        TablaPaginas tp;
+        CHECK(ctx.memoria.obtener_snapshot_tabla(pid, tp));
+        CHECK(tp.tam_kb == 16 && tp.total_paginas == 2 && tp.secuencia_referencias.size() == 3);
+        motor.detener_y_unir();
+        std::printf("OK ciclo de vida completo estilo main.cpp\n");
     }
     return 0;
 }

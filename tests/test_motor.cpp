@@ -6,6 +6,7 @@
 // ThreadSanitizer: agregar -g -O1 -fsanitize=thread
 #include "../include/ColaListos.h"
 #include "../include/EstadoSimulador.h"
+#include "../include/GestorMemoria.h"
 #include "../include/GestorProcesos.h"
 #include "../include/ListaLlegadas.h"
 #include "../include/Metricas.h"
@@ -34,9 +35,10 @@ struct Sistema {
     TablaProcesos tabla;
     ColaListos cola;
     ListaLlegadas llegadas;
-    GestorProcesos gestor{estado, tabla, cola, llegadas};
+    GestorMemoria memoria;
+    GestorProcesos gestor{estado, tabla, cola, llegadas, memoria};
     RegistroGantt gantt;
-    Motor motor{estado, tabla, cola, llegadas, gestor, gantt};
+    Motor motor{estado, tabla, cola, llegadas, gestor, gantt, memoria};
 };
 
 // Arranca el motor y espera (max 5 s) a que se pause solo al terminar. false si no termino.

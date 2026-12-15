@@ -10,6 +10,7 @@
 #include "ColaListos.h"
 #include "ListaLlegadas.h"
 #include "GestorProcesos.h"
+#include "GestorMemoria.h"
 #include "RegistroGantt.h"
 
 struct ContextoCli {
@@ -18,6 +19,7 @@ struct ContextoCli {
     ColaListos& cola;
     ListaLlegadas& llegadas;
     GestorProcesos& gestor;
+    GestorMemoria& memoria;
     bool salir = false;   // un comando lo pone en true para cerrar la consola
     RegistroGantt* gantt = nullptr;  // al final y como puntero para no romper inicializaciones existentes
 };

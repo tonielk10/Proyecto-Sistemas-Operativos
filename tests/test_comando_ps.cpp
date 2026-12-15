@@ -1,6 +1,7 @@
 // Pruebas del comando ps: formato exacto, tabla vacia, parametros sobrantes y nombre largo.
 
 #include "../include/Comandos.h"
+#include "../include/GestorMemoria.h"
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -16,8 +17,9 @@ struct Entorno {
     TablaProcesos tabla;
     ColaListos cola;
     ListaLlegadas llegadas;
-    GestorProcesos gestor{estado, tabla, cola, llegadas};
-    ContextoCli ctx{estado, tabla, cola, llegadas, gestor, false};
+    GestorMemoria memoria;
+    GestorProcesos gestor{estado, tabla, cola, llegadas, memoria};
+    ContextoCli ctx{estado, tabla, cola, llegadas, gestor, memoria, false};
 };
 
 std::string capturarPs(Entorno& e, const std::vector<std::string>& args) {
