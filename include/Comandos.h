@@ -34,4 +34,7 @@ void comandoPcb(const std::vector<std::string>& args, ContextoCli& ctx);
 void comandoGantt(const std::vector<std::string>& args, ContextoCli& ctx);
 void comandoStats(const std::vector<std::string>& args, ContextoCli& ctx);
 
+// Comandos de memoria (ComandosMemoria.cpp)
+void comando_set_repl(const std::vector<std::string>& args, ContextoCli& ctx);
+
 #endif // COMANDOS_H

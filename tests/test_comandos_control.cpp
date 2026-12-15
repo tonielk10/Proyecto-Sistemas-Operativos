@@ -2,6 +2,7 @@
 // Compilar: FUENTES=$(grep -L "int main" src/*.cpp)
 //   g++ -std=c++17 -Wall -Wextra -pthread -I. -Iinclude $FUENTES tests/test_comandos_control.cpp -o /tmp/test_comandos_control
 
+#include "../include/Cli.h"
 #include "../include/Comandos.h"
 #include "../include/GestorMemoria.h"
 #include "../include/Mensajes.h"
@@ -191,14 +192,70 @@ int main() {
         Entorno e;
         std::string h = capturar(comandoHelp, e, {});
         CHECK(!h.empty());
-        for (const std::string& uso : {Mensajes::USO_CREATE, Mensajes::USO_PS, Mensajes::USO_PCB,
-                                       Mensajes::USO_SET_SCHED, Mensajes::USO_SET_SPEED, Mensajes::USO_START,
-                                       Mensajes::USO_PAUSE, Mensajes::USO_GANTT, Mensajes::USO_STATS,
-                                       Mensajes::USO_EXIT})
+        for (const std::string& uso : {Mensajes::USO_CREATE, Mensajes::USO_LOAD, Mensajes::USO_PS, Mensajes::USO_PCB,
+                                       Mensajes::USO_SET_SCHED, Mensajes::USO_SET_SPEED, Mensajes::USO_SET_REPL,
+                                       Mensajes::USO_MEM, Mensajes::USO_PAGETABLE, Mensajes::USO_PAGEFAULTS,
+                                       Mensajes::USO_START, Mensajes::USO_PAUSE, Mensajes::USO_GANTT,
+                                       Mensajes::USO_STATS, Mensajes::USO_HELP, Mensajes::USO_EXIT})
             CHECK(h.find(uso) != std::string::npos);
+        CHECK(h.find("<tam_kb>") != std::string::npos);
         CHECK(!e.ctx.salir);
         CHECK(capturar(comandoHelp, e, {"x"}).rfind("[ERROR DE SINTAXIS]", 0) == 0);
         std::cout << "OK help\n";
+    }
+    {
+        Entorno e;
+        CHECK(e.estado.leer_politica_reemplazo() == PoliticaReemplazo::FIFO);
+
+        CHECK(capturar(comando_set_repl, e, {"LRU"}) == "[OK] Política de reemplazo: LRU\n");
+        CHECK(e.estado.leer_politica_reemplazo() == PoliticaReemplazo::LRU);
+        CHECK(e.estado.leer_config().politica_memoria == PoliticaReemplazo::LRU);
+
+        CHECK(capturar(comando_set_repl, e, {"FIFO"}) == "[OK] Política de reemplazo: FIFO\n");
+        CHECK(e.estado.leer_politica_reemplazo() == PoliticaReemplazo::FIFO);
+        CHECK(e.estado.leer_config().politica_memoria == PoliticaReemplazo::FIFO);
+
+        // Aridad invalida (sin alterar estado)
+        e.estado.set_politica_reemplazo(PoliticaReemplazo::LRU);
+        const std::string uso = "\nUso correcto: " + Mensajes::USO_SET_REPL + "\n";
+        CHECK(capturar(comando_set_repl, e, {}) == "[ERROR DE SINTAXIS]: Parámetros insuficientes." + uso);
+        CHECK(e.estado.leer_politica_reemplazo() == PoliticaReemplazo::LRU);
+        CHECK(capturar(comando_set_repl, e, {"FIFO", "extra"}) == "[ERROR DE SINTAXIS]: Demasiados parámetros." + uso);
+        CHECK(e.estado.leer_politica_reemplazo() == PoliticaReemplazo::LRU);
+
+        // Algoritmo invalido o minusculas (sin alterar estado)
+        const std::string err_alg = "[ERROR DE PARAMETRO]: Algoritmo no reconocido. Algoritmos válidos: FIFO, LRU.\n";
+        for (const char* invalido : {"OPT", "fifo", "lru", "Fifo"}) {
+            CHECK(capturar(comando_set_repl, e, {invalido}) == err_alg);
+            CHECK(e.estado.leer_politica_reemplazo() == PoliticaReemplazo::LRU);
+        }
+
+        // Despacho integrado desde Cli::ejecutar()
+        Cli cli(e.ctx);
+        std::istringstream entrada(
+            "set_repl FIFO\n"
+            "set_repl LRU\n"
+            "set_repl OPT\n"
+            "set_repl fifo\n"
+            "set_repl\n"
+            "set_repl FIFO extra\n"
+            "exit\n");
+        std::ostringstream salida;
+        std::streambuf* cin_viejo = std::cin.rdbuf(entrada.rdbuf());
+        std::streambuf* cout_viejo = std::cout.rdbuf(salida.rdbuf());
+        cli.ejecutar();
+        std::cin.rdbuf(cin_viejo);
+        std::cout.rdbuf(cout_viejo);
+
+        const std::string out = salida.str();
+        CHECK(out.find("[OK] Política de reemplazo: FIFO\n") != std::string::npos);
+        CHECK(out.find("[OK] Política de reemplazo: LRU\n") != std::string::npos);
+        CHECK(out.find(err_alg) != std::string::npos);
+        CHECK(out.find("[ERROR DE SINTAXIS]: Parámetros insuficientes." + uso) != std::string::npos);
+        CHECK(out.find("[ERROR DE SINTAXIS]: Demasiados parámetros." + uso) != std::string::npos);
+        CHECK(e.estado.leer_politica_reemplazo() == PoliticaReemplazo::LRU);
+        CHECK(e.ctx.salir);
+        std::cout << "OK set_repl\n";
     }
     return 0;
 }

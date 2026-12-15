@@ -39,13 +39,13 @@ void comandoPause(const std::vector<std::string>& args, ContextoCli& ctx) {
 void comandoHelp(const std::vector<std::string>& args, ContextoCli&) {
     if (!sinParametros(args, Mensajes::USO_HELP)) return;
     using namespace Mensajes;
-    // load no esta registrado aun y ContextoCli no expone la tabla de comandos
-    std::cout << "COMANDOS DISPONIBLES:\n"
+    std::cout << "COMANDOS DISPONIBLES (RAM: 64 KB = 8 marcos de 8 KB | Cuota: 3 marcos/proceso | Reemplazo inicial: FIFO):\n"
               << "\n" << USO_CREATE << "\n"
               << "    Crea un proceso y lo deja listo para ejecutar.\n"
-              << "    Prioridad 1-5 (1 = más alta), por defecto 3. Ejemplo: create P1 5 2\n"
+              << "    tam_kb entero 1-64 (KB), prioridad 1-5 (1 = más alta), por defecto 3. Ejemplo: create P1 5 32 2\n"
               << "\n" << USO_LOAD << "\n"
-              << "    Carga procesos desde un archivo. Ejemplo: load procesos.txt\n"
+              << "    Carga procesos desde un archivo de lote (5 columnas: NOMBRE, BURST, PRIO, ARRIVAL, TAM_KB).\n"
+              << "    Ejemplo: load prueba_mem.txt\n"
               << "\n" << USO_PS << "\n"
               << "    Lista todos los procesos con su estado.\n"
               << "\n" << USO_PCB << "\n"
@@ -56,6 +56,15 @@ void comandoHelp(const std::vector<std::string>& args, ContextoCli&) {
               << "\n" << USO_SET_SPEED << "\n"
               << "    Duración de cada tick en milisegundos, de 50 a 5000, por defecto 1000.\n"
               << "    Ejemplo: set_speed 200\n"
+              << "\n" << USO_SET_REPL << "\n"
+              << "    Elige la política de reemplazo de páginas: FIFO o LRU (en mayúsculas), por defecto FIFO.\n"
+              << "    Ejemplo: set_repl LRU\n"
+              << "\n" << USO_MEM << "\n"
+              << "    Muestra el mapa físico de la RAM (8 marcos de 8 KB, FREE u ocupado por PID/página).\n"
+              << "\n" << USO_PAGETABLE << "\n"
+              << "    Muestra la tabla de páginas y la secuencia de referencias de un proceso. Ejemplo: pagetable 1\n"
+              << "\n" << USO_PAGEFAULTS << "\n"
+              << "    Muestra el historial cronológico de fallos/reemplazos de página y el resumen de memoria.\n"
               << "\n" << USO_START << "\n"
               << "    Inicia o reanuda la simulación.\n"
               << "\n" << USO_PAUSE << "\n"

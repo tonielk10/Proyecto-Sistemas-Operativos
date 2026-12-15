@@ -17,13 +17,17 @@ bool comprobar(const std::string& nombre_prueba, const std::string& obtenido, co
 int main() {
     bool todo_ok = true;
 
-    // 1. Verificar las 12 constantes de sintaxis
-    todo_ok &= comprobar("USO_CREATE", Mensajes::USO_CREATE, "create <nombre> <burst_time> [prioridad]");
+    // 1. Verificar las 16 constantes de sintaxis (Fase I y Fase II)
+    todo_ok &= comprobar("USO_CREATE", Mensajes::USO_CREATE, "create <nombre> <burst_time> <tam_kb> [prioridad]");
     todo_ok &= comprobar("USO_LOAD", Mensajes::USO_LOAD, "load <archivo>");
     todo_ok &= comprobar("USO_PS", Mensajes::USO_PS, "ps");
     todo_ok &= comprobar("USO_PCB", Mensajes::USO_PCB, "pcb <PID>");
     todo_ok &= comprobar("USO_SET_SCHED", Mensajes::USO_SET_SCHED, "set_sched <algoritmo> [quantum]");
     todo_ok &= comprobar("USO_SET_SPEED", Mensajes::USO_SET_SPEED, "set_speed <ms_por_tick>");
+    todo_ok &= comprobar("USO_SET_REPL", Mensajes::USO_SET_REPL, "set_repl <FIFO|LRU>");
+    todo_ok &= comprobar("USO_MEM", Mensajes::USO_MEM, "mem");
+    todo_ok &= comprobar("USO_PAGETABLE", Mensajes::USO_PAGETABLE, "pagetable <PID>");
+    todo_ok &= comprobar("USO_PAGEFAULTS", Mensajes::USO_PAGEFAULTS, "pagefaults");
     todo_ok &= comprobar("USO_START", Mensajes::USO_START, "start");
     todo_ok &= comprobar("USO_PAUSE", Mensajes::USO_PAUSE, "pause");
     todo_ok &= comprobar("USO_GANTT", Mensajes::USO_GANTT, "gantt");
@@ -34,7 +38,7 @@ int main() {
     // 2. Verificar las 6 funciones con los casos exactos de la tabla del Kanban
     
     std::string resSintaxis = Mensajes::errorSintaxis("Parámetros insuficientes.", Mensajes::USO_CREATE);
-    std::string expSintaxis = "[ERROR DE SINTAXIS]: Parámetros insuficientes.\nUso correcto: create <nombre> <burst_time> [prioridad]";
+    std::string expSintaxis = "[ERROR DE SINTAXIS]: Parámetros insuficientes.\nUso correcto: create <nombre> <burst_time> <tam_kb> [prioridad]";
     todo_ok &= comprobar("errorSintaxis", resSintaxis, expSintaxis);
 
     std::string resTipo = Mensajes::errorTipo("El PID debe ser un número entero positivo.");
@@ -62,6 +66,6 @@ int main() {
         return 1;
     }
 
-    std::cout << "Exito: Todas las 12 constantes y 6 funciones de mensajes pasaron correctamente.\n";
+    std::cout << "Exito: Todas las 16 constantes y 6 funciones de mensajes pasaron correctamente.\n";
     return 0;
 }
