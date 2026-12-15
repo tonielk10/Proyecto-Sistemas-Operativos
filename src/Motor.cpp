@@ -94,7 +94,7 @@ void Motor::bucle() {
             } else {
                 estado_.pausar();
                 Cerrojo salida(mutex_salida);
-                std::cout << Mensajes::mensajeInfo("Simulación finalizada: no quedan procesos pendientes.") << std::endl;
+                std::cout << Mensajes::mensajeInfo("Simulacion finalizada: no quedan procesos pendientes.") << std::endl;
             }
             continue;
         }

@@ -40,7 +40,7 @@ bool tieneControl(const std::string& s) {
 std::string leerNumero(const std::string& texto, long min, long max, const std::string& etiqueta, int& salida) {
     long valor = 0;
     ResultadoParseo r = parsearEntero(texto, min, max, valor);
-    if (r == ResultadoParseo::NO_ENTERO) return etiqueta + " debe ser un número entero.";
+    if (r == ResultadoParseo::NO_ENTERO) return etiqueta + " debe ser un numero entero.";
     if (r == ResultadoParseo::FUERA_DE_RANGO) {
         return etiqueta + " debe estar entre " + std::to_string(min) + " y " + std::to_string(max) + ".";
     }
@@ -61,11 +61,11 @@ ResultadoTraza parsearTraza(std::istream& entrada) {
         if (!linea.empty() && linea.back() == '\r') linea.pop_back();
 
         if (linea.size() > TRAZA_MAX_LINEA) {
-            res.errores.push_back({numero, "Línea demasiado larga (máximo 1024 caracteres)."});
+            res.errores.push_back({numero, "Linea demasiado larga (maximo 1024 caracteres)."});
             continue;
         }
         if (tieneControl(linea)) {
-            res.errores.push_back({numero, "La línea contiene caracteres no válidos."});
+            res.errores.push_back({numero, "La linea contiene caracteres no validos."});
             continue;
         }
 
@@ -81,7 +81,7 @@ ResultadoTraza parsearTraza(std::istream& entrada) {
 
         EntradaTraza e{campos[0], 0, 0, 0, 0};
         if (!nombreValido(e.nombre)) {
-            res.errores.push_back({numero, "Nombre inválido (1 a 32 caracteres, sin espacios, comas ni caracteres de control)."});
+            res.errores.push_back({numero, "Nombre invalido (1 a 32 caracteres, sin espacios, comas ni caracteres de control)."});
             continue;
         }
         std::string err = leerNumero(campos[1], 1, 1000000, "BURST_TIME", e.burst);
@@ -94,7 +94,7 @@ ResultadoTraza parsearTraza(std::istream& entrada) {
         }
 
         if (res.entradas.size() >= TRAZA_MAX_PROCESOS) {
-            res.errores.push_back({numero, "Se superó el máximo de 10000 procesos por archivo."});
+            res.errores.push_back({numero, "Se supero el maximo de 10000 procesos por archivo."});
             break;
         }
         res.entradas.push_back(e);

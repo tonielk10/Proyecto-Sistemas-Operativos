@@ -17,7 +17,7 @@ std::string columna(const std::string& texto, std::size_t ancho) {
 
 void comandoPs(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (!args.empty()) {
-        std::cout << Mensajes::errorSintaxis("Este comando no recibe parámetros.", Mensajes::USO_PS) << "\n";
+        std::cout << Mensajes::errorSintaxis("Este comando no recibe parametros.", Mensajes::USO_PS) << "\n";
         return;
     }
 

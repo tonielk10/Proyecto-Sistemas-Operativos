@@ -13,11 +13,11 @@ constexpr std::size_t ERRORES_MOSTRADOS = 20;
 
 void comandoLoad(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (args.empty()) {
-        std::cout << Mensajes::errorSintaxis("Parámetros insuficientes.", Mensajes::USO_LOAD) << "\n";
+        std::cout << Mensajes::errorSintaxis("Parametros insuficientes.", Mensajes::USO_LOAD) << "\n";
         return;
     }
     if (args.size() > 1) {
-        std::cout << Mensajes::errorSintaxis("Demasiados parámetros.", Mensajes::USO_LOAD) << "\n";
+        std::cout << Mensajes::errorSintaxis("Demasiados parametros.", Mensajes::USO_LOAD) << "\n";
         return;
     }
 
@@ -32,7 +32,7 @@ void comandoLoad(const std::vector<std::string>& args, ContextoCli& ctx) {
         return;
     }
     if (static_cast<long long>(info.st_size) > TAMANO_MAX_BYTES) {
-        std::cout << Mensajes::errorParametro("El archivo supera el tamaño máximo (10 MB).") << "\n";
+        std::cout << Mensajes::errorParametro("El archivo supera el tamano maximo (10 MB).") << "\n";
         return;
     }
     std::ifstream archivo(ruta);
@@ -45,14 +45,14 @@ void comandoLoad(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (!traza.errores.empty()) {
         std::size_t total = traza.errores.size();
         for (std::size_t i = 0; i < total && i < ERRORES_MOSTRADOS; ++i) {
-            std::cout << Mensajes::errorGeneral("Línea " + std::to_string(traza.errores[i].linea) + ": " +
+            std::cout << Mensajes::errorGeneral("Linea " + std::to_string(traza.errores[i].linea) + ": " +
                                                 traza.errores[i].detalle) << "\n";
         }
         if (total > ERRORES_MOSTRADOS) {
-            std::cout << "... y " << (total - ERRORES_MOSTRADOS) << " errores más.\n";
+            std::cout << "... y " << (total - ERRORES_MOSTRADOS) << " errores mas.\n";
         }
         std::cout << Mensajes::errorGeneral("El archivo '" + ruta + "' tiene " + std::to_string(total) +
-                                            " línea(s) inválida(s): no se cargó ningún proceso.") << "\n";
+                                            " linea(s) invalida(s): no se cargo ningun proceso.") << "\n";
         return;
     }
     if (traza.entradas.empty()) {
@@ -77,6 +77,6 @@ void comandoLoad(const std::vector<std::string>& args, ContextoCli& ctx) {
     std::cout << Mensajes::mensajeOk("Se cargaron " + std::to_string(traza.entradas.size()) + " proceso(s) desde '" +
                                      ruta + "' (PID " + std::to_string(primero) + " a " + std::to_string(ultimo) + ").") << "\n";
     if (ctx.estado.esta_pausado()) {
-        std::cout << Mensajes::mensajeInfo("Usa 'start' para iniciar la simulación.") << "\n";
+        std::cout << Mensajes::mensajeInfo("Usa 'start' para iniciar la simulacion.") << "\n";
     }
 }

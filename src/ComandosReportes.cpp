@@ -31,16 +31,16 @@ std::string decimales(double v, const char* formato) {
 
 void comandoPcb(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (args.empty()) {
-        std::cout << Mensajes::errorSintaxis("Parámetros insuficientes.", Mensajes::USO_PCB) << "\n";
+        std::cout << Mensajes::errorSintaxis("Parametros insuficientes.", Mensajes::USO_PCB) << "\n";
         return;
     }
     if (args.size() > 1) {
-        std::cout << Mensajes::errorSintaxis("Demasiados parámetros.", Mensajes::USO_PCB) << "\n";
+        std::cout << Mensajes::errorSintaxis("Demasiados parametros.", Mensajes::USO_PCB) << "\n";
         return;
     }
     long pid = 0;
     if (parsearEntero(args[0], 1, 2147483647, pid) != ResultadoParseo::OK) {
-        std::cout << Mensajes::errorTipo("El PID debe ser un número entero positivo.") << "\n";
+        std::cout << Mensajes::errorTipo("El PID debe ser un numero entero positivo.") << "\n";
         return;
     }
     PCB p(0, "", 0, 0, 0);
@@ -56,11 +56,11 @@ void comandoPcb(const std::vector<std::string>& args, ContextoCli& ctx) {
               << etiqueta("Estado Actual", 19) << nombreEstado(p.estado) << "\n"
               << etiqueta("Prioridad", 19) << p.prioridad << "\n"
               << etiqueta("Tiempo de Llegada", 19) << ticks(p.tiempo_llegada) << "\n"
-              << etiqueta("Ráfaga Inicial", 19) << ticks(p.tiempo_rafaga) << "\n"
-              << etiqueta("Ráfaga Restante", 19) << ticks(p.tiempo_restante) << "\n"
+              << etiqueta("Rafaga Inicial", 19) << ticks(p.tiempo_rafaga) << "\n"
+              << etiqueta("Rafaga Restante", 19) << ticks(p.tiempo_restante) << "\n"
               << etiqueta("Tiempo de Espera", 19) << ticks(p.tiempo_espera) << "\n"
               << etiqueta("Tiempo de Retorno", 19)
-              << (p.tiempo_retorno == -1 ? std::string("N/A (En ejecución)") : ticks(p.tiempo_retorno)) << "\n"
+              << (p.tiempo_retorno == -1 ? std::string("N/A (En ejecucion)") : ticks(p.tiempo_retorno)) << "\n"
               << etiqueta("Tiempo de Respuesta", 19)
               << (p.tiempo_respuesta == -1 ? std::string("N/A") : ticks(p.tiempo_respuesta)) << "\n"
               << borde << "\n";
@@ -68,11 +68,11 @@ void comandoPcb(const std::vector<std::string>& args, ContextoCli& ctx) {
 
 void comandoGantt(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (!args.empty()) {
-        std::cout << Mensajes::errorSintaxis("Este comando no recibe parámetros.", Mensajes::USO_GANTT) << "\n";
+        std::cout << Mensajes::errorSintaxis("Este comando no recibe parametros.", Mensajes::USO_GANTT) << "\n";
         return;
     }
     if (ctx.gantt == nullptr) {
-        std::cout << Mensajes::errorGeneral("El diagrama de Gantt no está disponible.") << "\n";
+        std::cout << Mensajes::errorGeneral("El diagrama de Gantt no esta disponible.") << "\n";
         return;
     }
     std::cout << formatearGantt(ctx.gantt->segmentos()) << "\n";
@@ -80,13 +80,13 @@ void comandoGantt(const std::vector<std::string>& args, ContextoCli& ctx) {
 
 void comandoStats(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (!args.empty()) {
-        std::cout << Mensajes::errorSintaxis("Este comando no recibe parámetros.", Mensajes::USO_STATS) << "\n";
+        std::cout << Mensajes::errorSintaxis("Este comando no recibe parametros.", Mensajes::USO_STATS) << "\n";
         return;
     }
     std::vector<SegmentoGantt> segmentos;
     if (ctx.gantt != nullptr) segmentos = ctx.gantt->segmentos();
     ResumenMetricas r = calcularResumen(ctx.tabla.listar(), segmentos);
-    std::cout << "ESTADÍSTICAS DEL SISTEMA:\n"
+    std::cout << "ESTADISTICAS DEL SISTEMA:\n"
               << etiqueta("- Procesos Finalizados", 30) << r.finalizados << " / " << r.total << "\n"
               << etiqueta("- Tiempo Promedio de Espera", 30) << decimales(r.espera_prom, "%.2f") << " ticks\n"
               << etiqueta("- Tiempo Promedio de Retorno", 30) << decimales(r.retorno_prom, "%.2f") << " ticks\n"
