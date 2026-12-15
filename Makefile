@@ -75,11 +75,11 @@ _tests-run: $(TEST_BINS)
 	@ok=0; fallo=0; \
 	for t in $(TEST_BINS); do \
 	  n=$$(basename $$t); \
-	  if timeout 120 $$t; then echo "OK $$n"; ok=$$((ok+1)); \
+	  if timeout 120 $$t < /dev/null; then echo "OK $$n"; ok=$$((ok+1)); \
 	  else echo "FALLO $$n"; fallo=$$((fallo+1)); fi; \
 	done; \
 	if [ -f tests/prueba_consola.sh ]; then \
-	  if timeout 120 bash tests/prueba_consola.sh; then echo "OK prueba_consola.sh"; ok=$$((ok+1)); \
+	  if timeout 120 bash tests/prueba_consola.sh < /dev/null; then echo "OK prueba_consola.sh"; ok=$$((ok+1)); \
 	  else echo "FALLO prueba_consola.sh"; fallo=$$((fallo+1)); fi; \
 	fi; \
 	echo "$$ok pruebas OK, $$fallo fallidas"; \
