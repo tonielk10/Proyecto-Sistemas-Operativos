@@ -1,0 +1,127 @@
+Comando: make test-tsan 
+Fecha: 2026-12-15 18:36:17
+----------------------------------------
+OK test_comando_pagefaults
+OK test_comando_pagefaults
+OK formato_cuatro_procesos
+OK tabla_vacia
+OK args_sobrantes
+OK nombre_largo
+OK test_comando_ps
+OK pcb
+OK set_sched
+OK set_speed
+OK start_pause
+OK gantt
+OK stats
+OK help
+OK set_repl
+OK mem_pagetable_inicial
+OK mem_pagetable_completo
+OK test_comandos_control
+OK robustez set_repl
+OK robustez create
+OK robustez load
+OK robustez mem y pagefaults
+OK robustez pagetable
+OK rafaga Cli sin crashes ni cuelgues
+OK test_comandos_memoria
+OK valores por defecto
+OK setters invalidos
+OK estres de concurrencia
+OK sin busy-waiting (cpu=0.001 s)
+OK apagado despierta al motor
+OK idempotencia de iniciar
+OK cambio de politica de reemplazo
+OK concurrencia politica de reemplazo
+OK test_estado
+OK TablaProcesos funcional
+OK ColaListos funcional
+OK ListaLlegadas funcional
+OK estres TablaProcesos
+OK estres ColaListos
+OK estres ListaLlegadas
+OK test_estructuras
+[ERROR INTERNO] Transicion invalida PID 1: NEW -> RUNNING
+[ERROR INTERNO] Transicion invalida PID 1: TERMINATED -> RUNNING
+OK PCB y transiciones
+OK crear_proceso
+OK datos invalidos sin huecos de PID
+OK registrar_llegada_futura y pasar_a_listo
+OK cambiar_estado del gestor
+OK concurrencia (10000 procesos, 4 creadores + 1 consumidor)
+OK crear_proceso integra TablaPaginas y valida tam_kb sin huecos
+OK registrar_llegada_futura registra TablaPaginas antes de start
+OK ciclo de vida completo estilo main.cpp
+OK test_gestor
+OK test_gestor_memoria
+OK parsearTraza tres lineas validas
+OK parsearTraza comentarios, vacias, espacios y tabs
+OK parsearTraza CRLF, BOM y sin salto final
+OK parsearTraza cantidad de campos
+OK parsearTraza cada tipo de error
+OK parsearTraza numeros de linea
+OK parsearTraza vacio y solo comentarios
+OK parsearTraza linea larga y bytes de control
+OK parsearTraza maximo de procesos
+OK comandoLoad workloads/workload_test.txt
+OK comandoLoad workloads/con_comentarios.txt
+OK comandoLoad archivos invalidos (atomico)
+OK comandoLoad errores de ruta y argumentos
+OK comandoLoad archivo con mas del maximo
+OK comandoLoad prueba_mem.txt y memoria previa a start
+OK comandoLoad invalido_mem_1 y invalido_mem_2 atomicos
+OK comandoCreate con tam_kb y rechazos limpios
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK escenario 2 de punta a punta
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK IDLE con hueco_idle.txt
+OK test_load
+OK calcular_total_paginas
+OK traza [0,1,2,0,3] FIFO y LRU
+OK reemplazo local con 2 procesos simultaneos
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK liberacion de marcos al finalizar
+OK cambio en caliente FIFO <-> LRU
+OK proceso de 1 sola pagina
+OK RAM global llena (8 marcos)
+OK test_memoria
+Exito: Todas las 16 constantes y 6 funciones de mensajes pasaron correctamente.
+OK test_mensajes
+OK RoundRobin::elegir
+OK Srtf::elegir
+OK RegistroGantt y formatearGantt
+OK calcularResumen
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK escenario 1 (Round Robin, quantum 2)
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK escenario 2 (SRTF con llegadas)
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK IDLE inicial
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK concurrencia (cambios de politica, reemplazo y velocidad con el motor corriendo)
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK MMU proceso unico (5 referencias exactas y liberacion al terminar)
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK MMU multiprogramacion RR (desalojo preserva marcos, fin libera)
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK MMU multiprogramacion SRTF (expropiacion preserva marcos, fin libera)
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+[INFO] Simulacion finalizada: no quedan procesos pendientes.
+OK MMU IDLE inicial y cambio en caliente FIFO -> LRU
+OK test_motor
+Exito: Los 22 casos pasaron correctamente.
+OK test_parser_entero
+> 
+OK test_probar_repl
+OK test_tabla_paginas
+OK test_tabla_paginas
+Exito: Los 10 casos del Tokenizador pasaron correctamente.
+OK test_tokenizador
+Exito: Los 14 casos del Validador de Nombre pasaron correctamente.
+OK test_validador_nombre
+OK
+OK prueba_consola.sh
+18 pruebas OK, 0 fallidas
+----------------------------------------
+Codigo de salida: 0
