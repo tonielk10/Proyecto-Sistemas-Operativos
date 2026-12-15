@@ -5,7 +5,8 @@
 
 EstadoSimulador::EstadoSimulador()
     : clock_ticks_(0), ms_por_tick_(1000), politica_(Politica::RR),
-      quantum_(2), pausado_(true), apagar_(false) {
+      quantum_(2), politica_reemplazo_(PoliticaReemplazo::FIFO),
+      pausado_(true), apagar_(false) {
     pthread_mutex_init(&mutex_, nullptr);
     pthread_cond_init(&cond_, nullptr);
 }
@@ -28,6 +29,11 @@ bool EstadoSimulador::set_velocidad(int ms_por_tick) {
     Cerrojo c(mutex_);
     ms_por_tick_ = ms_por_tick;
     return true;
+}
+
+void EstadoSimulador::set_politica_reemplazo(PoliticaReemplazo p) {
+    Cerrojo c(mutex_);
+    politica_reemplazo_ = p;
 }
 
 void EstadoSimulador::iniciar() {
@@ -58,7 +64,7 @@ bool EstadoSimulador::esperar_si_pausado() {
 ConfigTick EstadoSimulador::leer_config() const {
     // Todo bajo un solo lock: con locks separados podria leerse (RR, quantum de SRTF).
     Cerrojo c(mutex_);
-    return ConfigTick{politica_, quantum_, ms_por_tick_};
+    return ConfigTick{politica_, quantum_, ms_por_tick_, politica_reemplazo_};
 }
 
 int EstadoSimulador::avanzar_reloj() {
@@ -79,4 +85,9 @@ bool EstadoSimulador::esta_pausado() const {
 bool EstadoSimulador::apagado() const {
     Cerrojo c(mutex_);
     return apagar_;
+}
+
+PoliticaReemplazo EstadoSimulador::leer_politica_reemplazo() const {
+    Cerrojo c(mutex_);
+    return politica_reemplazo_;
 }

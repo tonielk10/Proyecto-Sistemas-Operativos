@@ -1,7 +1,8 @@
 // EstadoSimulador.h - Panel de control compartido entre el hilo CLI y el hilo Motor.
-// Dependencias: <pthread.h>
+// Dependencias: <pthread.h>, ConstantesMemoria.h
 //
-// El mutex protege: clock_ticks_, ms_por_tick_, politica_, quantum_, pausado_ y apagar_.
+// El mutex protege: clock_ticks_, ms_por_tick_, politica_, quantum_,
+// politica_reemplazo_, pausado_ y apagar_.
 // La variable de condicion permite al motor esperar (pausado) sin consumir CPU.
 //
 // Importante: el hilo motor debe haber sido unido (pthread_join) antes de destruir
@@ -10,6 +11,7 @@
 #define ESTADO_SIMULADOR_H
 
 #include <pthread.h>
+#include "ConstantesMemoria.h"
 
 enum class Politica { RR, SRTF };
 
@@ -26,6 +28,7 @@ struct ConfigTick {
     Politica politica;
     int quantum;
     int ms_por_tick;
+    PoliticaReemplazo politica_memoria = PoliticaReemplazo::FIFO;
 };
 
 class EstadoSimulador {
@@ -42,6 +45,8 @@ public:
     bool set_politica(Politica p, int quantum);
     /** Hilo CLI. Toma el mutex. Devuelve false sin cambios si ms_por_tick < 0. */
     bool set_velocidad(int ms_por_tick);
+    /** Hilo CLI. Toma el mutex. Cambia la politica de reemplazo de memoria (FIFO o LRU). */
+    void set_politica_reemplazo(PoliticaReemplazo p);
     /** Hilo CLI. Toma el mutex. Reanuda el motor (pausado = false) y lo despierta. */
     void iniciar();
     /** Hilo CLI. Toma el mutex. El motor lo notara al inicio del siguiente tick. */
@@ -66,6 +71,8 @@ public:
     bool esta_pausado() const;
     /** Cualquier hilo. Toma el mutex. */
     bool apagado() const;
+    /** Cualquier hilo. Toma el mutex. Devuelve la politica de reemplazo activa. */
+    PoliticaReemplazo leer_politica_reemplazo() const;
 
 private:
     mutable pthread_mutex_t mutex_;
@@ -75,6 +82,7 @@ private:
     int ms_por_tick_;
     Politica politica_;
     int quantum_;
+    PoliticaReemplazo politica_reemplazo_;
     bool pausado_;
     bool apagar_;
 };
