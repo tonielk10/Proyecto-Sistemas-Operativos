@@ -1,6 +1,6 @@
 # Simulador de kernel y gestor de procesos
 
-Simulador de un kernel con gestor de procesos y planificador de CPU, controlado desde una consola interactiva. Está escrito en C++17 con `pthreads`: un hilo atiende la consola (CLI) y otro hilo (el Motor) hace avanzar un reloj simulado tick a tick. Soporta las políticas Round Robin (`RR`) y Shortest Remaining Time First (`SRTF`), diagrama de Gantt y métricas de espera, retorno y respuesta.
+Simulador de un kernel con gestor de procesos, planificador de CPU y gestor de memoria paginada (MMU), controlado desde una consola interactiva. Está escrito en C++17 con `pthreads`: un hilo atiende la consola (CLI) y otro hilo (el Motor) hace avanzar un reloj simulado tick a tick. Soporta las políticas Round Robin (`RR`) y Shortest Remaining Time First (`SRTF`), paginación en RAM de `64 KB` (`8` marcos de `8 KB`, cuota residente de `3` marcos por proceso) con políticas de reemplazo `FIFO` y `LRU`, diagrama de Gantt y métricas de CPU y memoria.
 
 ## Integrantes
 
@@ -41,12 +41,16 @@ Los comandos distinguen mayúsculas de minúsculas. Una línea admite hasta 1024
 
 | Sintaxis | Qué hace | Rangos y valores por defecto | Ejemplo |
 |---|---|---|---|
-| `create <nombre> <burst_time> [prioridad]` | Crea un proceso que llega en el reloj actual y lo deja listo | Nombre de 1 a 32 caracteres, sin espacios ni comas. Burst entero de 1 a 1 000 000. Prioridad 1-5 (1 = más alta), por defecto 3 | `create P1 5 2` |
-| `load <archivo>` | Carga procesos desde un archivo de trazas (todo o nada) | Ver [formato de trazas](#formato-de-load) | `load workloads/workload_test.txt` |
+| `create <nombre> <burst_time> <tam_kb> [prioridad]` | Crea un proceso, genera su tabla de páginas y lo deja listo | Nombre de 1 a 32 caracteres, sin espacios ni comas. Burst entero de 1 a 1 000 000. `tam_kb` entero de 1 a 64 KB. Prioridad 1-5 (1 = más alta), por defecto 3 | `create Proc_A 5 32 1` |
+| `load <archivo>` | Carga procesos desde un archivo de trazas (todo o nada) | Ver [formato de trazas](#formato-de-load) | `load workloads/prueba_mem.txt` |
 | `ps` | Lista todos los procesos con su estado | | `ps` |
 | `pcb <PID>` | Muestra el bloque de control de un proceso | PID entero positivo | `pcb 1` |
-| `set_sched <algoritmo> [quantum]` | Elige la política | `RR` o `SRTF`, en mayúsculas. Quantum entero 1-1000, por defecto 2 (solo aplica a `RR`; con `SRTF` se ignora) | `set_sched RR 3` |
+| `set_sched <algoritmo> [quantum]` | Elige la política de planificación de CPU | `RR` o `SRTF`, en mayúsculas. Quantum entero 1-1000, por defecto 2 (solo aplica a `RR`; con `SRTF` se ignora) | `set_sched RR 3` |
 | `set_speed <ms_por_tick>` | Duración real de cada tick | Entero de 50 a 5000 ms, por defecto 1000 | `set_speed 200` |
+| `set_repl <FIFO\|LRU>` | Elige la política de reemplazo de páginas (en caliente) | `FIFO` o `LRU`, en mayúsculas. Por defecto `FIFO` | `set_repl LRU` |
+| `mem` | Muestra el mapa físico de la RAM (`8` marcos de `8 KB`) | Indica política activa, `[FREE]` u ocupado `[PID X - Pag P]` y porcentaje de ocupación | `mem` |
+| `pagetable <PID>` | Muestra la tabla de páginas y secuencia de referencias de un proceso | PID entero positivo | `pagetable 1` |
+| `pagefaults` | Muestra el historial cronológico de hits/faults/reemplazos y el resumen de memoria | Sin argumentos | `pagefaults` |
 | `start` | Inicia o reanuda la simulación | | `start` |
 | `pause` | Pausa al terminar el tick actual | | `pause` |
 | `gantt` | Muestra el diagrama de Gantt de lo ejecutado | | `gantt` |
@@ -58,28 +62,189 @@ La simulación arranca en pausa. Los errores se muestran con el prefijo `[ERROR 
 
 ### Formato de `load`
 
-Un proceso por línea, con cuatro campos separados por comas:
+Un proceso por línea, con cinco campos separados por comas:
 
 ```
-# NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME
-Job_A, 4, 2, 0
-Job_B, 2, 1, 1
-Job_C, 1, 3, 3
+# NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME, TAM_KB
+Job_Alpha, 6, 1, 0, 40
+Job_Beta, 4, 2, 1, 24
+Job_Gamma, 5, 1, 2, 32
 ```
 
 - Se ignoran las líneas vacías y las que empiezan por `#`; los espacios y tabs alrededor de los campos se recortan.
-- `BURST_TIME` 1-1 000 000, `PRIORIDAD` 1-5, `ARRIVAL_TIME` 0-1 000 000.
+- `BURST_TIME` 1-1 000 000, `PRIORIDAD` 1-5, `ARRIVAL_TIME` 0-1 000 000, `TAM_KB` 1-64 (`total_paginas = ceil(TAM_KB / 8)`).
 - `ARRIVAL_TIME` es **relativo al reloj actual**: la llegada real es `reloj + ARRIVAL_TIME`.
 - La carga es atómica: si alguna línea es inválida se informan los errores (con su número de línea) y no se carga ningún proceso. Máximo 10 000 procesos y 10 MB por archivo.
-- En [`workloads/`](workloads/) hay archivos de ejemplo, válidos e inválidos; ver [`workloads/LEEME.md`](workloads/LEEME.md).
+- En [`workloads/`](workloads/) hay archivos de ejemplo, válidos e inválidos (como `workloads/prueba_mem.txt` y `workloads/workload_test.txt`); ver [`workloads/LEEME.md`](workloads/LEEME.md).
 
-## Escenarios del enunciado
+## Escenarios de Fase II (Gestión de Memoria Paginada)
 
-Las salidas de abajo son las que imprime el simulador realmente, ejecutado con `set_speed 50` y pausas (`sleep`) entre comandos. Para reproducirlas a mano, escribe los comandos uno a uno en `build/release/simulador`; con la velocidad por defecto (1000 ms) tardan 10 s y 7 s.
+Para reproducir automáticamente los dos escenarios completos de Fase II desde WSL/Linux después de compilar con `make`:
+
+```bash
+bash tests/escenario1_fase2.sh
+bash tests/escenario2_fase2.sh
+```
+
+También se pueden reproducir a mano en `./build/release/simulador` escribiendo los comandos de cada escenario (la secuencia de referencias de página de cada proceso se genera de forma pseudoaleatoria al crearlo, por lo que las páginas concretas pueden variar entre corridas, manteniendo intactos totales y formato).
+
+### Escenario 1 (Fase II): Round Robin (`quantum=2`) + `FIFO` + `pause` a mitad de corrida
+
+Comandos: `set_sched RR 2`, `set_speed 50`, `create Proc_A 5 32 1`, `create Proc_B 3 16 2`, `pagetable 1`, `pagetable 2`, `start`, pausa a mitad (`pause`), `mem`, `pagetable 1`, reanudar (`start`), `mem`, `pagefaults`, `exit`.
+
+Salida real observada (`docs/evidencia/escenario1_fase2.txt`):
+
+```text
+> [OK] Politica: RR (quantum=2)
+> [OK] Velocidad: 50 ms/tick
+> [OK] Proceso 'Proc_A' creado exitosamente con PID 1
+> [OK] Proceso 'Proc_B' creado exitosamente con PID 2
+> ==================================================
+TABLA DE PAGINAS - Proceso: Proc_A (PID: 1)
+Tamano: 32 KB | Total Paginas: 4 | Marcos: 0/3
+Secuencia Generada (5 ticks): [0, 0, 3, 0, 2]
+==================================================
+Pag. Logica | Marco Fisico | Bit Presencia (P) | Info (Carga/Uso)
+-----------------------------------------------------------------
+0           | -            | 0                 | No cargada
+1           | -            | 0                 | No cargada
+2           | -            | 0                 | No cargada
+3           | -            | 0                 | No cargada
+==================================================
+> ==================================================
+TABLA DE PAGINAS - Proceso: Proc_B (PID: 2)
+Tamano: 16 KB | Total Paginas: 2 | Marcos: 0/3
+Secuencia Generada (3 ticks): [1, 1, 1]
+==================================================
+Pag. Logica | Marco Fisico | Bit Presencia (P) | Info (Carga/Uso)
+-----------------------------------------------------------------
+0           | -            | 0                 | No cargada
+1           | -            | 0                 | No cargada
+==================================================
+> [OK] Simulacion iniciada.
+> [OK] Simulacion en pausa (termina el tick actual).
+> ==================================================
+       MAPA DE MEMORIA PRINCIPAL (64 KB / 8 Marcos de 8 KB)
+       Politica de Reemplazo: FIFO | Conjunto Residente: 3 marcos
+==================================================
+Marco 00 : [PID 1 - Pag 0]
+Marco 01 : [PID 2 - Pag 1]
+Marco 02 : [FREE]
+Marco 03 : [FREE]
+Marco 04 : [FREE]
+Marco 05 : [FREE]
+Marco 06 : [FREE]
+Marco 07 : [FREE]
+==================================================
+Marcos Ocupados: 2 / 8 (25.00%)
+> ==================================================
+TABLA DE PAGINAS - Proceso: Proc_A (PID: 1)
+Tamano: 32 KB | Total Paginas: 4 | Marcos: 1/3
+Secuencia Generada (5 ticks): [0, 0, 3, 0, 2]
+==================================================
+Pag. Logica | Marco Fisico | Bit Presencia (P) | Info (Carga/Uso)
+-----------------------------------------------------------------
+0           | 0            | 1                 | Tick carga: 1
+1           | -            | 0                 | No cargada
+2           | -            | 0                 | No cargada
+3           | -            | 0                 | No cargada
+==================================================
+> [OK] Simulacion iniciada.
+> [INFO] Simulacion finalizada: no quedan procesos pendientes.
+==================================================
+       MAPA DE MEMORIA PRINCIPAL (64 KB / 8 Marcos de 8 KB)
+       Politica de Reemplazo: FIFO | Conjunto Residente: 3 marcos
+==================================================
+Marco 00 : [FREE]
+Marco 01 : [FREE]
+Marco 02 : [FREE]
+Marco 03 : [FREE]
+Marco 04 : [FREE]
+Marco 05 : [FREE]
+Marco 06 : [FREE]
+Marco 07 : [FREE]
+==================================================
+Marcos Ocupados: 0 / 8 (0.00%)
+> [Tick 1] PID 1 (Proc_A) -> Ref Pag 0 : PAGE FAULT -> Asignado Marco 0
+[Tick 2] PID 1 (Proc_A) -> Ref Pag 0 : PAGE HIT -> En Marco 0
+[Tick 3] PID 2 (Proc_B) -> Ref Pag 1 : PAGE FAULT -> Asignado Marco 1
+[Tick 4] PID 2 (Proc_B) -> Ref Pag 1 : PAGE HIT -> En Marco 1
+[Tick 5] PID 1 (Proc_A) -> Ref Pag 3 : PAGE FAULT -> Asignado Marco 2
+[Tick 6] PID 1 (Proc_A) -> Ref Pag 0 : PAGE HIT -> En Marco 0
+[Tick 7] PID 2 (Proc_B) -> Ref Pag 1 : PAGE HIT -> En Marco 1
+[Tick 8] PID 1 (Proc_A) -> Ref Pag 2 : PAGE FAULT -> Asignado Marco 1
+RESUMEN DE MEMORIA:
+Total Referencias : 8
+Page Hits         : 4 (50.0%)
+Page Faults       : 4 (50.0%)
+Total Reemplazos  : 0
+```
+
+### Escenario 2 (Fase II): `LRU` + `SRTF` + `load workloads/prueba_mem.txt`
+
+Comandos: `set_repl LRU`, `set_sched SRTF`, `set_speed 50`, `load workloads/prueba_mem.txt`, `start`, al terminar `mem`, `gantt`, `stats`, `pagefaults`, `exit`.
+
+Salida real observada (`docs/evidencia/escenario2_fase2.txt`):
+
+```text
+> [OK] Politica de reemplazo: LRU
+> [OK] Politica: SRTF
+> [OK] Velocidad: 50 ms/tick
+> [OK] Se cargaron 3 proceso(s) desde 'workloads/prueba_mem.txt' (PID 1 a 3).
+[INFO] Usa 'start' para iniciar la simulacion.
+> [OK] Simulacion iniciada.
+> [INFO] Simulacion finalizada: no quedan procesos pendientes.
+==================================================
+       MAPA DE MEMORIA PRINCIPAL (64 KB / 8 Marcos de 8 KB)
+       Politica de Reemplazo: LRU | Conjunto Residente: 3 marcos
+==================================================
+Marco 00 : [FREE]
+Marco 01 : [FREE]
+Marco 02 : [FREE]
+Marco 03 : [FREE]
+Marco 04 : [FREE]
+Marco 05 : [FREE]
+Marco 06 : [FREE]
+Marco 07 : [FREE]
+==================================================
+Marcos Ocupados: 0 / 8 (0.00%)
+> DIAGRAMA DE GANTT (0 - 15 ticks):
+[0-1s: Job_Alpha] -> [1-5s: Job_Beta] -> [5-10s: Job_Alpha] -> [10-15s: Job_Gamma]
+> ESTADISTICAS DEL SISTEMA:
+- Procesos Finalizados        : 3 / 3
+- Tiempo Promedio de Espera   : 4.00 ticks
+- Tiempo Promedio de Retorno  : 9.00 ticks
+- Tiempo Promedio de Respuesta: 2.67 ticks
+- Uso de CPU                  : 100.0%
+> [Tick 1] PID 1 (Job_Alpha) -> Ref Pag 3 : PAGE FAULT -> Asignado Marco 0
+[Tick 2] PID 2 (Job_Beta) -> Ref Pag 1 : PAGE FAULT -> Asignado Marco 1
+[Tick 3] PID 2 (Job_Beta) -> Ref Pag 0 : PAGE FAULT -> Asignado Marco 2
+[Tick 4] PID 2 (Job_Beta) -> Ref Pag 0 : PAGE HIT -> En Marco 2
+[Tick 5] PID 2 (Job_Beta) -> Ref Pag 2 : PAGE FAULT -> Asignado Marco 3
+[Tick 6] PID 1 (Job_Alpha) -> Ref Pag 1 : PAGE FAULT -> Asignado Marco 1
+[Tick 7] PID 1 (Job_Alpha) -> Ref Pag 4 : PAGE FAULT -> Asignado Marco 2
+[Tick 8] PID 1 (Job_Alpha) -> Ref Pag 4 : PAGE HIT -> En Marco 2
+[Tick 9] PID 1 (Job_Alpha) -> Ref Pag 0 : PAGE FAULT (Cuota llena) -> REEMPLAZO LRU: Sale Pag 3 (Marco 0), Entra Pag 0
+[Tick 10] PID 1 (Job_Alpha) -> Ref Pag 0 : PAGE HIT -> En Marco 0
+[Tick 11] PID 3 (Job_Gamma) -> Ref Pag 1 : PAGE FAULT -> Asignado Marco 0
+[Tick 12] PID 3 (Job_Gamma) -> Ref Pag 0 : PAGE FAULT -> Asignado Marco 1
+[Tick 13] PID 3 (Job_Gamma) -> Ref Pag 3 : PAGE FAULT -> Asignado Marco 2
+[Tick 14] PID 3 (Job_Gamma) -> Ref Pag 2 : PAGE FAULT (Cuota llena) -> REEMPLAZO LRU: Sale Pag 1 (Marco 0), Entra Pag 2
+[Tick 15] PID 3 (Job_Gamma) -> Ref Pag 1 : PAGE FAULT (Cuota llena) -> REEMPLAZO LRU: Sale Pag 0 (Marco 1), Entra Pag 1
+RESUMEN DE MEMORIA:
+Total Referencias : 15
+Page Hits         : 3 (20.0%)
+Page Faults       : 12 (80.0%)
+Total Reemplazos  : 3
+```
+
+## Escenarios base de CPU (referencia de Fase I)
+
+> Nota: Para ejecutar estos escenarios en el simulador actual, añade `<tam_kb>` (por ejemplo `16`) a cada `create` y usa archivos de 5 columnas en `load`.
 
 ### Escenario 1: Round Robin, quantum 2
 
-Comandos: `set_sched RR 2`, `set_speed 50`, `create P1 5 2`, `create P2 3 1`, `create P3 2 3`, `ps`, `start`, y cuando termina (`[INFO] Simulación finalizada`), `ps`, `gantt`, `stats`, `exit`.
+Comandos: `set_sched RR 2`, `set_speed 50`, `create P1 5 16 2`, `create P2 3 16 1`, `create P3 2 16 3`, `ps`, `start`, y cuando termina (`[INFO] Simulación finalizada`), `ps`, `gantt`, `stats`, `exit`.
 
 ```
 > [OK] Política: RR (quantum=2)
@@ -207,7 +372,10 @@ El bloque de control de proceso está en [`include/PCB.h`](include/PCB.h). La ev
 |---|---|
 | `PCB` | Datos de un proceso y validación de transiciones de estado (NEW, READY, RUNNING, TERMINATED) |
 | `Cli` | Bucle de lectura, validación de la línea y despacho a la tabla de comandos |
-| `Comandos` (`ComandoCreate`, `ComandoLoad`, `ComandoPs`, `ComandoExit`, `ComandosControl`, `ComandosReportes`) | Un comando de la consola cada uno; `ComandosControl` agrupa start, pause, help, set_sched y set_speed; `ComandosReportes`, pcb, gantt y stats |
+| `Comandos` (`ComandoCreate`, `ComandoLoad`, `ComandoPs`, `ComandoExit`, `ComandosControl`, `ComandosReportes`, `ComandosMemoria`) | Un comando de la consola cada uno; `ComandosControl` agrupa start, pause, help, set_sched y set_speed; `ComandosReportes`, pcb, gantt y stats; `ComandosMemoria`, set_repl, mem, pagetable y pagefaults |
+| `ConstantesMemoria` | Constantes fijas de arquitectura (`64 KB`, `8` marcos de `8 KB`, cuota `3`), cálculo entero de páginas y `PoliticaReemplazo` (`FIFO`/`LRU`) |
+| `TablaPaginas` | Estructuras `MarcoFisico`, `EntradaPagina` y `TablaPaginas` desacopladas de `PCB` (vinculadas por PID) |
+| `GestorMemoria` | Dueño único y thread-safe de los 8 marcos físicos, tablas de páginas por PID, generador de referencias e historial/resumen de memoria |
 | `ContextoCli` | Referencias a las estructuras compartidas que reciben los comandos |
 | `Mensajes` | Textos de error, ayuda y sintaxis (`USO_*`) |
 | `Tokenizador`, `ParserEntero`, `ValidadorNombre` | Separar la línea, convertir enteros con rango y validar nombres |
@@ -234,10 +402,11 @@ Hay dos hilos: el **hilo CLI** (el principal) lee y ejecuta comandos, y el **hil
 
 | Dato compartido | Mutex que lo protege |
 |---|---|
-| Reloj, política, quantum, velocidad, pausa y apagado | mutex de `EstadoSimulador` (con su variable de condición) |
+| Reloj, políticas (`RR`/`SRTF` y reemplazo `FIFO`/`LRU`), quantum, velocidad, pausa y apagado | mutex de `EstadoSimulador` (con su variable de condición) |
 | PCB de todos los procesos | mutex de `TablaProcesos` |
 | Cola de listos | mutex de `ColaListos` |
 | Procesos pendientes de llegar | mutex de `ListaLlegadas` |
+| Marcos físicos de RAM (`8`), tablas de páginas por PID, historial y resumen de memoria | `mutex_` de `GestorMemoria` (devuelve snapshots por copia; sin locks anidados) |
 | Segmentos del Gantt | mutex de `RegistroGantt` |
 | Contador de PID | mutex de `GestorProcesos` |
 | Salida a `std::cout` desde ambos hilos | `mutex_salida` (`Salida.h`) |
@@ -245,7 +414,7 @@ Hay dos hilos: el **hilo CLI** (el principal) lee y ejecuta comandos, y el **hil
 
 ## Decisiones de diseño
 
-- **Orden de un tick** (`Motor::bucle`): (1) pasan a la cola de listos los procesos con llegada ≤ reloj, antes de reencolar al desalojado; (2) se toma una foto del proceso actual y de la cola; (3) la política decide; (4) si cambia el proceso, el anterior vuelve a READY y entra al final de la cola; (5) el elegido consume un tick; (6) los procesos que esperan en la cola suman 1 de espera; (7) se registra el tick en el Gantt; (8) avanza el reloj; (9) se duerme `ms_por_tick`.
+- **Orden de un tick** (`Motor::bucle`): (1) pasan a la cola de listos los procesos con llegada ≤ reloj, antes de reencolar al desalojado; (2) se toma una foto del proceso actual y de la cola; (3) la política decide; (4) si cambia el proceso, el anterior vuelve a READY y entra al final de la cola conservando sus marcos en `GestorMemoria`; (5) acceso síncrono a la MMU (`GestorMemoria::acceder_pagina`) usando `reloj + 1` y la política de reemplazo activa; (6) el elegido consume un tick y, si llega a `0`, pasa a `TERMINATED` y tras soltar el lock de `TablaProcesos` libera sus marcos en `GestorMemoria::liberar_proceso`; (7) los procesos que esperan en la cola suman 1 de espera; (8) se registra el tick en el Gantt; (9) avanza el reloj; (10) se duerme `ms_por_tick`.
 - **Métricas:** *WT* (espera) = ticks que el proceso pasó en la cola de listos. *TAT* (retorno) = tick de finalización − tiempo de llegada. *RT* (respuesta) = tick de la primera ejecución − tiempo de llegada. Los promedios se calculan solo sobre procesos terminados; el uso de CPU es ticks no ociosos / ticks totales del Gantt.
 - **Desempates de SRTF:** menor tiempo restante; si empatan, el proceso actual; luego mayor prioridad (número menor); luego menor tiempo de llegada; por último menor PID. SRTF puede desalojar en cualquier tick.
 - **Round Robin:** el proceso actual sigue mientras `quantum_usado < quantum`. Al agotarse el quantum, se elige el primero de la cola y el desalojado entra al final, detrás de los que llegaron en ese mismo tick. Si no hay nadie más en la cola, el actual continúa. Al cambiar de política se reinicia el quantum usado.
@@ -258,8 +427,11 @@ Hay dos hilos: el **hilo CLI** (el principal) lee y ejecuta comandos, y el **hil
 ## Pruebas y evidencia
 
 ```bash
-make test        # pruebas de tests/test_*.cpp (release) y tests/prueba_consola.sh
-make test-tsan   # lo mismo con ThreadSanitizer
+make test                     # 17 pruebas de tests/test_*.cpp (release) y tests/prueba_consola.sh
+make test-tsan                # lo mismo con ThreadSanitizer
+bash tests/escenario1_fase2.sh
+bash tests/escenario2_fase2.sh
+bash scripts/generar_evidencia.sh
 ```
 
-`make test` ejecuta todas las pruebas sin detenerse en el primer fallo, imprime `OK <nombre>` o `FALLO <nombre>`, un resumen y termina con código distinto de 0 si alguna falló. `prueba_consola.sh` compila el simulador, ejecuta `tests/entradas/consola_basica.txt` y compara la salida con `tests/esperado/consola_basica.txt`. **Problema conocido:** esa prueba falla hoy porque `tests/esperado/consola_basica.txt` está guardado en UTF-16 y el `diff` contra la salida del simulador nunca coincide; las 12 pruebas restantes pasan.
+`make test` ejecuta todas las pruebas sin detenerse en el primer fallo, imprime `OK <nombre>` o `FALLO <nombre>`, un resumen y termina con código distinto de 0 si alguna falló. `prueba_consola.sh` compila el simulador, ejecuta `tests/entradas/consola_basica.txt` y compara la salida con `tests/esperado/consola_basica.txt`. `scripts/generar_evidencia.sh` ejecuta `make test`, `make test-tsan`, los escenarios de Fase II, `simulador` bajo TSan y ASan+UBSan, y Valgrind (`memcheck` y `helgrind`), dejando los logs limpios y el resumen en [`docs/evidencia/RESUMEN.md`](docs/evidencia/RESUMEN.md).

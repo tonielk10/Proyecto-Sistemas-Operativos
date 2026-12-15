@@ -1,17 +1,29 @@
-// GestorMemoria.cpp - Implementacion thread-safe de GestorMemoria.
-// Dependencias: GestorMemoria.h
+/**
+ * @file GestorMemoria.cpp
+ * @brief Implementacion thread-safe de GestorMemoria.
+ *
+ * Todos los metodos publicos protegen el estado interno (marcos_, tablas_, eventos_,
+ * resumen_, rng_) mediante Cerrojo sobre mutex_, sin adquirir locks de otros modulos.
+ * Dependencias: GestorMemoria.h
+ */
 #include "GestorMemoria.h"
 
+/** @brief Inicializa los 8 marcos en FREE, mutex_ y RNG con entropia del sistema. */
 GestorMemoria::GestorMemoria() : rng_(std::random_device{}()) {
     pthread_mutex_init(&mutex_, nullptr);
     inicializar_marcos();
 }
 
+/**
+ * @brief Inicializa los 8 marcos en FREE, mutex_ y RNG con semilla fija.
+ * @param semilla Semilla determinista para generar referencias reproducibles.
+ */
 GestorMemoria::GestorMemoria(unsigned int semilla) : rng_(semilla) {
     pthread_mutex_init(&mutex_, nullptr);
     inicializar_marcos();
 }
 
+/** @brief Destruye el mutex POSIX de GestorMemoria. */
 GestorMemoria::~GestorMemoria() {
     pthread_mutex_destroy(&mutex_);
 }
@@ -32,6 +44,14 @@ std::vector<int> GestorMemoria::generar_secuencia_referencias(int burst_time, in
     return secuencia;
 }
 
+/**
+ * @brief Registra un proceso generando burst_time referencias aleatorias de pagina.
+ * @param pid Identificador del proceso (> 0).
+ * @param nombre Nombre del proceso.
+ * @param burst_time Numero de accesos/ticks (> 0).
+ * @param tam_kb Tamano en KB dentro de [TAM_KB_MIN, TAM_KB_MAX].
+ * @return true si fue registrado bajo mutex_; false si hubo datos invalidos o PID duplicado.
+ */
 bool GestorMemoria::registrar_proceso(int pid,
                                       const std::string& nombre,
                                       int burst_time,
@@ -51,6 +71,14 @@ bool GestorMemoria::registrar_proceso(int pid,
     return true;
 }
 
+/**
+ * @brief Registra un proceso con secuencia explicita de referencias bajo mutex_.
+ * @param pid Identificador del proceso (> 0).
+ * @param nombre Nombre del proceso.
+ * @param tam_kb Tamano en KB dentro de [TAM_KB_MIN, TAM_KB_MAX].
+ * @param secuencia_explicita Secuencia no vacia con paginas en [0, total_paginas - 1].
+ * @return true si fue registrado; false si la validacion falla o el PID ya existe.
+ */
 bool GestorMemoria::registrar_proceso(int pid,
                                       const std::string& nombre,
                                       int tam_kb,
@@ -77,6 +105,15 @@ bool GestorMemoria::registrar_proceso(int pid,
     return true;
 }
 
+/**
+ * @brief Ejecuta un acceso a memoria de la MMU bajo mutex_ aplicando FIFO o LRU.
+ * @param pid PID del proceso solicitante.
+ * @param indice_ref Indice en secuencia_referencias.
+ * @param tick_evento Tick del evento para historial y marcas temporales.
+ * @param politica Politica de reemplazo activa (FIFO o LRU).
+ * @param evento_out Puntero opcional para recibir copia del EventoMemoria generado.
+ * @return true si el acceso se proceso; false sin mutar estado si los indices/PID son invalidos.
+ */
 bool GestorMemoria::acceder_pagina(int pid,
                                    int indice_ref,
                                    int tick_evento,
@@ -212,6 +249,10 @@ int GestorMemoria::seleccionar_victima_local(const TablaPaginas& tabla,
     return idx_victima;
 }
 
+/**
+ * @brief Libera bajo mutex_ todos los marcos ocupados por pid manteniendo su secuencia.
+ * @param pid PID cuyos marcos deben liberarse.
+ */
 void GestorMemoria::liberar_proceso(int pid) {
     Cerrojo lock(mutex_);
 
@@ -236,6 +277,10 @@ void GestorMemoria::liberar_proceso(int pid) {
     tabla.marcos_asignados = 0;
 }
 
+/**
+ * @brief Devuelve bajo mutex_ una copia consistente de los 8 marcos de RAM.
+ * @return SnapshotRam con marcos y conteo de ocupados.
+ */
 SnapshotRam GestorMemoria::obtener_snapshot_ram() const {
     Cerrojo lock(mutex_);
     SnapshotRam snap;
@@ -250,6 +295,12 @@ SnapshotRam GestorMemoria::obtener_snapshot_ram() const {
     return snap;
 }
 
+/**
+ * @brief Copia en out la TablaPaginas de pid bajo mutex_.
+ * @param pid PID consultado.
+ * @param out Destino de la copia si el PID existe.
+ * @return true si pid existe; false en caso contrario.
+ */
 bool GestorMemoria::obtener_snapshot_tabla(int pid, TablaPaginas& out) const {
     Cerrojo lock(mutex_);
     auto it = tablas_.find(pid);
@@ -260,6 +311,10 @@ bool GestorMemoria::obtener_snapshot_tabla(int pid, TablaPaginas& out) const {
     return true;
 }
 
+/**
+ * @brief Devuelve bajo mutex_ una copia consistente del historial y resumen de memoria.
+ * @return SnapshotHistorial con eventos y metricas acumuladas.
+ */
 SnapshotHistorial GestorMemoria::obtener_snapshot_historial() const {
     Cerrojo lock(mutex_);
     SnapshotHistorial snap;
