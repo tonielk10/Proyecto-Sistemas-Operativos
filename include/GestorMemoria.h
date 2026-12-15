@@ -25,7 +25,8 @@ enum class TipoEventoMemoria {
     PAGE_HIT,
     PAGE_FAULT_ASIGNACION,
     PAGE_FAULT_REEMPLAZO,
-    PAGE_FAULT_REEMPLAZO_GLOBAL
+    PAGE_FAULT_REEMPLAZO_GLOBAL,
+    PAGE_FAULT_SIN_MARCO
 };
 
 /** Registro cronologico de un acceso a pagina en la MMU. */
@@ -118,6 +119,20 @@ public:
                            const std::vector<int>& secuencia_explicita);
 
     /**
+     * Toma el mutex. Procesa el acceso a secuencia_referencias[indice_ref] del proceso pid
+     * en tick_evento usando la politica indicada (FIFO o LRU).
+     * Valida existencia de pid, indice_ref en rango y pagina valida; ante invalidez
+     * retorna false sin mutar estado.
+     * Actualiza tabla de paginas, marcos fisicos, historial y resumen; si evento_out
+     * no es nulo, copia en el el EventoMemoria generado y retorna true.
+     */
+    bool acceder_pagina(int pid,
+                        int indice_ref,
+                        int tick_evento,
+                        PoliticaReemplazo politica,
+                        EventoMemoria* evento_out = nullptr);
+
+    /**
      * Toma el mutex. Libera a FREE unicamente los marcos de marcos_ pertenecientes a pid.
      * Si pid existe en tablas_, reinicia sus entradas a presente = false, marco_fisico = -1
      * y marcos_asignados = 0, conservando secuencia_referencias y metadatos.
@@ -140,6 +155,8 @@ public:
 private:
     void inicializar_marcos();
     std::vector<int> generar_secuencia_referencias(int burst_time, int total_paginas);
+    int buscar_marco_libre() const;
+    int seleccionar_victima_local(const TablaPaginas& tabla, PoliticaReemplazo politica) const;
 
     mutable pthread_mutex_t mutex_;
     std::array<MarcoFisico, TOTAL_MARCOS> marcos_;
