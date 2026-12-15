@@ -1,9 +1,9 @@
-create P1 5 2
-create P2 3
+create P1 5 16 2
+create P2 3 8
 create
-create P3 abc
-create P4 0
-create P5 5 9
+create P3 abc 8
+create P4 0 8
+create P5 5 8 9
 hola
 
 ps
