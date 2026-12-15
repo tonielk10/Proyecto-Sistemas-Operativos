@@ -3,6 +3,7 @@
 //   g++ -std=c++17 -Wall -Wextra -pthread -I. -Iinclude $FUENTES tests/test_comandos_control.cpp -o /tmp/test_comandos_control
 
 #include "../include/Comandos.h"
+#include "../include/GestorMemoria.h"
 #include "../include/Mensajes.h"
 #include "../include/RegistroGantt.h"
 #include <iostream>
@@ -20,9 +21,10 @@ struct Entorno {
     TablaProcesos tabla;
     ColaListos cola;
     ListaLlegadas llegadas;
-    GestorProcesos gestor{estado, tabla, cola, llegadas};
+    GestorMemoria memoria;
+    GestorProcesos gestor{estado, tabla, cola, llegadas, memoria};
     RegistroGantt gantt;
-    ContextoCli ctx{estado, tabla, cola, llegadas, gestor, false};
+    ContextoCli ctx{estado, tabla, cola, llegadas, gestor, memoria, false};
     Entorno() { ctx.gantt = &gantt; }
 };
 

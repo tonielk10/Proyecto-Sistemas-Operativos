@@ -6,8 +6,10 @@
 #include <cctype>
 
 GestorProcesos::GestorProcesos(EstadoSimulador& estado, TablaProcesos& tabla,
-                               ColaListos& cola, ListaLlegadas& llegadas)
-    : ultimo_pid_(0), estado_(estado), tabla_(tabla), cola_(cola), llegadas_(llegadas) {
+                               ColaListos& cola, ListaLlegadas& llegadas,
+                               GestorMemoria& memoria)
+    : ultimo_pid_(0), estado_(estado), tabla_(tabla), cola_(cola),
+      llegadas_(llegadas), memoria_(memoria) {
     pthread_mutex_init(&mutex_, nullptr);
 }
 
@@ -15,8 +17,11 @@ GestorProcesos::~GestorProcesos() {
     pthread_mutex_destroy(&mutex_);
 }
 
-bool GestorProcesos::datos_validos(const std::string& nombre, int burst, int prioridad) {
-    if (nombre.empty() || burst <= 0 || prioridad < 1 || prioridad > 5) return false;
+bool GestorProcesos::datos_validos(const std::string& nombre, int burst, int prioridad, int tam_kb) {
+    if (nombre.empty() || burst <= 0 || prioridad < 1 || prioridad > 5 ||
+        tam_kb < TAM_KB_MIN || tam_kb > TAM_KB_MAX) {
+        return false;
+    }
     for (char ch : nombre) {
         unsigned char u = static_cast<unsigned char>(ch);
         if (std::isspace(u) || std::iscntrl(u)) return false;
@@ -29,20 +34,29 @@ int GestorProcesos::siguiente_pid() {
     return ++ultimo_pid_;
 }
 
-int GestorProcesos::crear_proceso(const std::string& nombre, int burst, int prioridad) {
-    // Validar antes de pedir PID: un dato invalido no debe dejar huecos en la numeracion.
-    if (!datos_validos(nombre, burst, prioridad)) return -1;
+int GestorProcesos::registrar_base(const std::string& nombre, int burst, int prioridad,
+                                   int llegada, int tam_kb) {
     int pid = siguiente_pid();
-    if (!tabla_.agregar(PCB(pid, nombre, estado_.leer_reloj(), burst, prioridad))) return -1;
+    if (!tabla_.agregar(PCB(pid, nombre, llegada, burst, prioridad))) return -1;
+    // Registrar la TablaPaginas antes de publicar el PID en cola/llegadas para que exista antes de start.
+    if (!memoria_.registrar_proceso(pid, nombre, burst, tam_kb)) return -1;
+    return pid;
+}
+
+int GestorProcesos::crear_proceso(const std::string& nombre, int burst, int prioridad, int tam_kb) {
+    // Validar antes de pedir PID: un dato invalido no debe dejar huecos en la numeracion.
+    if (!datos_validos(nombre, burst, prioridad, tam_kb)) return -1;
+    int pid = registrar_base(nombre, burst, prioridad, estado_.leer_reloj(), tam_kb);
+    if (pid < 0) return -1;
     if (!pasar_a_listo(pid)) return -1;
     return pid;
 }
 
 int GestorProcesos::registrar_llegada_futura(const std::string& nombre, int burst,
-                                             int prioridad, int llegada) {
-    if (llegada < 0 || !datos_validos(nombre, burst, prioridad)) return -1;
-    int pid = siguiente_pid();
-    if (!tabla_.agregar(PCB(pid, nombre, llegada, burst, prioridad))) return -1;
+                                             int prioridad, int llegada, int tam_kb) {
+    if (llegada < 0 || !datos_validos(nombre, burst, prioridad, tam_kb)) return -1;
+    int pid = registrar_base(nombre, burst, prioridad, llegada, tam_kb);
+    if (pid < 0) return -1;
     if (!llegadas_.agregar(llegada, pid)) return -1;
     return pid;
 }

@@ -3,6 +3,7 @@
 // Compilar: FUENTES=$(grep -L "int main" src/*.cpp)
 //   g++ -std=c++17 -Wall -Wextra -pthread -I. -Iinclude $FUENTES tests/test_load.cpp -o /tmp/test_load
 #include "../include/Comandos.h"
+#include "../include/GestorMemoria.h"
 #include "../include/Mensajes.h"
 #include "../include/Metricas.h"
 #include "../include/Motor.h"
@@ -28,10 +29,11 @@ struct Entorno {
     TablaProcesos tabla;
     ColaListos cola;
     ListaLlegadas llegadas;
-    GestorProcesos gestor{estado, tabla, cola, llegadas};
+    GestorMemoria memoria;
+    GestorProcesos gestor{estado, tabla, cola, llegadas, memoria};
     RegistroGantt gantt;
-    ContextoCli ctx{estado, tabla, cola, llegadas, gestor, false};
-    Motor motor{estado, tabla, cola, llegadas, gestor, gantt};
+    ContextoCli ctx{estado, tabla, cola, llegadas, gestor, memoria, false};
+    Motor motor{estado, tabla, cola, llegadas, gestor, gantt, memoria};
     Entorno() { ctx.gantt = &gantt; }
 };
 

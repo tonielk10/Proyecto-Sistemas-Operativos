@@ -8,6 +8,7 @@
 #include "../include/TablaProcesos.h"
 #include "../include/ColaListos.h"
 #include "../include/ListaLlegadas.h"
+#include "../include/GestorMemoria.h"
 #include "../include/GestorProcesos.h"
 #include "../include/Motor.h"
 #include "../include/RegistroGantt.h"
@@ -17,10 +18,11 @@ int main() {
     TablaProcesos tabla;
     ColaListos cola;
     ListaLlegadas llegadas;
-    GestorProcesos gestor(estado, tabla, cola, llegadas);
+    GestorMemoria memoria;
+    GestorProcesos gestor(estado, tabla, cola, llegadas, memoria);
     RegistroGantt gantt;
-    Motor motor(estado, tabla, cola, llegadas, gestor, gantt);
-    ContextoCli ctx{estado, tabla, cola, llegadas, gestor};
+    Motor motor(estado, tabla, cola, llegadas, gestor, gantt, memoria);
+    ContextoCli ctx{estado, tabla, cola, llegadas, gestor, memoria};
     ctx.gantt = &gantt;
 
     motor.iniciar_hilo();

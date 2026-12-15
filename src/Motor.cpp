@@ -17,9 +17,12 @@ VistaProceso vistaDe(const PCB& p) { return {p.PID, p.tiempo_restante, p.priorid
 }
 
 Motor::Motor(EstadoSimulador& estado, TablaProcesos& tabla, ColaListos& cola,
-             ListaLlegadas& llegadas, GestorProcesos& gestor, RegistroGantt& gantt)
+             ListaLlegadas& llegadas, GestorProcesos& gestor, RegistroGantt& gantt,
+             GestorMemoria& memoria)
     : estado_(estado), tabla_(tabla), cola_(cola), llegadas_(llegadas),
-      gestor_(gestor), gantt_(gantt), hilo_(), corriendo_(false) {}
+      gestor_(gestor), gantt_(gantt), memoria_(memoria), hilo_(), corriendo_(false) {
+    (void)memoria_; // shortcut: memoria_ se usara por tick en el issue de integracion Motor-MMU | revisar: issue integracion Motor
+}
 
 Motor::~Motor() { detener_y_unir(); }
 
