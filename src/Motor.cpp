@@ -20,9 +20,7 @@ Motor::Motor(EstadoSimulador& estado, TablaProcesos& tabla, ColaListos& cola,
              ListaLlegadas& llegadas, GestorProcesos& gestor, RegistroGantt& gantt,
              GestorMemoria& memoria)
     : estado_(estado), tabla_(tabla), cola_(cola), llegadas_(llegadas),
-      gestor_(gestor), gantt_(gantt), memoria_(memoria), hilo_(), corriendo_(false) {
-    (void)memoria_; // shortcut: memoria_ se usara por tick en el issue de integracion Motor-MMU | revisar: issue integracion Motor
-}
+      gestor_(gestor), gantt_(gantt), memoria_(memoria), hilo_(), corriendo_(false) {}
 
 Motor::~Motor() { detener_y_unir(); }
 
@@ -121,6 +119,14 @@ void Motor::bucle() {
             quantum_usado = 0;
         }
 
+        // 5b. acceso sincrono a MMU (cero locks anidados: cada consulta/operacion toma y suelta su mutex)
+        PCB pcb_actual(0, "", 0, 0, 0);
+        if (tabla_.obtener(pid_actual, pcb_actual)) {
+            const int indice_ref = pcb_actual.tiempo_rafaga - pcb_actual.tiempo_restante;
+            const PoliticaReemplazo politica_repl = estado_.leer_politica_reemplazo();
+            memoria_.acceder_pagina(pid_actual, indice_ref, reloj + 1, politica_repl);
+        }
+
         // 6. ejecutar 1 tick
         bool termino = false;
         std::string nombre;
@@ -133,6 +139,9 @@ void Motor::bucle() {
                 termino = true;
             }
         });
+        if (termino) {
+            memoria_.liberar_proceso(pid_actual);
+        }
         ++quantum_usado;
         for (int pid : cola_.listar()) tabla_.actualizar(pid, [](PCB& p) { ++p.tiempo_espera; });
         gantt_.registrar_tick(reloj, pid_actual, nombre);
