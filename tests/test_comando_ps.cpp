@@ -65,7 +65,7 @@ int main() {
         Entorno e;
         agregar(e, 1, "P", EstadoProceso::READY, 1, 1, 1);
         const std::string s = capturarPs(e, {"extra"});
-        CHECK(s.rfind("[ERROR DE SINTAXIS]: Este comando no recibe parámetros.", 0) == 0);
+        CHECK(s.rfind("[ERROR DE SINTAXIS]: Este comando no recibe parametros.", 0) == 0);
         CHECK(s.find("Uso correcto: ps") != std::string::npos);
         CHECK(s.find("PID") == std::string::npos);
         std::cout << "OK args_sobrantes\n";

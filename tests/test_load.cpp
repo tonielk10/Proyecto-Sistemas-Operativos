@@ -127,28 +127,28 @@ int main() {
                       "Se esperaban 5 campos (NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME, TAM_KB) y hay 6."));
         CHECK(unError(parsear("a,,b\n"), 1,
                       "Se esperaban 5 campos (NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME, TAM_KB) y hay 3."));
-        CHECK(unError(parsear("A,,1,0,8\n"), 1, "BURST_TIME debe ser un número entero."));
+        CHECK(unError(parsear("A,,1,0,8\n"), 1, "BURST_TIME debe ser un numero entero."));
         std::cout << "OK parsearTraza cantidad de campos\n";
     }
     {
-        const std::string nom = "Nombre inválido (1 a 32 caracteres, sin espacios, comas ni caracteres de control).";
+        const std::string nom = "Nombre invalido (1 a 32 caracteres, sin espacios, comas ni caracteres de control).";
         CHECK(unError(parsear("Mal Nombre,1,1,0,8\n"), 1, nom));
         CHECK(unError(parsear(",1,1,0,8\n"), 1, nom));
         CHECK(unError(parsear(std::string(33, 'x') + ",1,1,0,8\n"), 1, nom));
-        CHECK(unError(parsear("A,uno,1,0,8\n"), 1, "BURST_TIME debe ser un número entero."));
+        CHECK(unError(parsear("A,uno,1,0,8\n"), 1, "BURST_TIME debe ser un numero entero."));
         CHECK(unError(parsear("A,0,1,0,8\n"), 1, "BURST_TIME debe estar entre 1 y 1000000."));
         CHECK(unError(parsear("A,-3,1,0,8\n"), 1, "BURST_TIME debe estar entre 1 y 1000000."));
-        CHECK(unError(parsear("A,1,x,0,8\n"), 1, "PRIORIDAD debe ser un número entero."));
+        CHECK(unError(parsear("A,1,x,0,8\n"), 1, "PRIORIDAD debe ser un numero entero."));
         CHECK(unError(parsear("A,1,9,0,8\n"), 1, "PRIORIDAD debe estar entre 1 y 5."));
-        CHECK(unError(parsear("A,1,1,z,8\n"), 1, "ARRIVAL_TIME debe ser un número entero."));
+        CHECK(unError(parsear("A,1,1,z,8\n"), 1, "ARRIVAL_TIME debe ser un numero entero."));
         CHECK(unError(parsear("A,1,1,-1,8\n"), 1, "ARRIVAL_TIME debe estar entre 0 y 1000000."));
         CHECK(unError(parsear("A,1,1,1000001,8\n"), 1, "ARRIVAL_TIME debe estar entre 0 y 1000000."));
-        CHECK(unError(parsear("A,1,1,0,abc\n"), 1, "TAM_KB debe ser un número entero."));
+        CHECK(unError(parsear("A,1,1,0,abc\n"), 1, "TAM_KB debe ser un numero entero."));
         CHECK(unError(parsear("A,1,1,0,0\n"), 1, "TAM_KB debe estar entre 1 y 64."));
         CHECK(unError(parsear("A,1,1,0,-8\n"), 1, "TAM_KB debe estar entre 1 y 64."));
         CHECK(unError(parsear("A,1,1,0,65\n"), 1, "TAM_KB debe estar entre 1 y 64."));
         // solo el primer error de la linea
-        CHECK(unError(parsear("A,x,9,z,0\n"), 1, "BURST_TIME debe ser un número entero."));
+        CHECK(unError(parsear("A,x,9,z,0\n"), 1, "BURST_TIME debe ser un numero entero."));
         std::cout << "OK parsearTraza cada tipo de error\n";
     }
     {
@@ -165,9 +165,9 @@ int main() {
         std::cout << "OK parsearTraza vacio y solo comentarios\n";
     }
     {
-        CHECK(unError(parsear(std::string(2000, 'a') + "\n"), 1, "Línea demasiado larga (máximo 1024 caracteres)."));
-        CHECK(unError(parsear("A\x01" "B,1,1,0,8\n"), 1, "La línea contiene caracteres no válidos."));
-        CHECK(unError(parsear("A\x7f,1,1,0,8\n"), 1, "La línea contiene caracteres no válidos."));
+        CHECK(unError(parsear(std::string(2000, 'a') + "\n"), 1, "Linea demasiado larga (maximo 1024 caracteres)."));
+        CHECK(unError(parsear("A\x01" "B,1,1,0,8\n"), 1, "La linea contiene caracteres no validos."));
+        CHECK(unError(parsear("A\x7f,1,1,0,8\n"), 1, "La linea contiene caracteres no validos."));
         std::cout << "OK parsearTraza linea larga y bytes de control\n";
     }
     {
@@ -176,7 +176,7 @@ int main() {
         ResultadoTraza r = parsear(texto);
         CHECK(r.errores.size() == 1);
         CHECK(r.errores[0].linea == 10001);
-        CHECK(r.errores[0].detalle == "Se superó el máximo de 10000 procesos por archivo.");
+        CHECK(r.errores[0].detalle == "Se supero el maximo de 10000 procesos por archivo.");
         ResultadoTraza ok = parsear(texto.substr(0, texto.size() - 10));  // exactamente 10000
         CHECK(ok.errores.empty() && ok.entradas.size() == 10000);
         std::cout << "OK parsearTraza maximo de procesos\n";
@@ -188,7 +188,7 @@ int main() {
         Entorno e;
         std::string out = cargar(e, {ruta});
         CHECK(contiene(out, "[OK] Se cargaron 3 proceso(s) desde '" + std::string(ruta) + "' (PID 1 a 3)."));
-        CHECK(contiene(out, "[INFO] Usa 'start' para iniciar la simulación."));
+        CHECK(contiene(out, "[INFO] Usa 'start' para iniciar la simulacion."));
         CHECK(e.tabla.tamano() == 3 && e.llegadas.tamano() == 3 && e.cola.vacia());
         const int esperadas[] = {0, 1, 3};
         const char* nombres[] = {"Job_A", "Job_B", "Job_C"};
@@ -206,15 +206,15 @@ int main() {
     {
         Entorno e;
         std::string out = cargar(e, {"workloads/invalido_1.txt"});
-        CHECK(contiene(out, "[ERROR]: Línea 2: BURST_TIME debe estar entre 1 y 1000000."));
-        CHECK(contiene(out, "[ERROR]: Línea 3: PRIORIDAD debe estar entre 1 y 5."));
-        CHECK(contiene(out, "[ERROR]: Línea 4: Se esperaban 5 campos"));
-        CHECK(contiene(out, "tiene 3 línea(s) inválida(s): no se cargó ningún proceso."));
+        CHECK(contiene(out, "[ERROR]: Linea 2: BURST_TIME debe estar entre 1 y 1000000."));
+        CHECK(contiene(out, "[ERROR]: Linea 3: PRIORIDAD debe estar entre 1 y 5."));
+        CHECK(contiene(out, "[ERROR]: Linea 4: Se esperaban 5 campos"));
+        CHECK(contiene(out, "tiene 3 linea(s) invalida(s): no se cargo ningun proceso."));
         CHECK(e.tabla.tamano() == 0 && e.llegadas.tamano() == 0 && e.cola.vacia());
         std::string out2 = cargar(e, {"workloads/invalido_2.txt"});
-        CHECK(contiene(out2, "[ERROR]: Línea 2: BURST_TIME debe ser un número entero."));
-        CHECK(contiene(out2, "[ERROR]: Línea 3: Nombre inválido"));
-        CHECK(contiene(out2, "tiene 2 línea(s) inválida(s)"));
+        CHECK(contiene(out2, "[ERROR]: Linea 2: BURST_TIME debe ser un numero entero."));
+        CHECK(contiene(out2, "[ERROR]: Linea 3: Nombre invalido"));
+        CHECK(contiene(out2, "tiene 2 linea(s) invalida(s)"));
         CHECK(e.tabla.tamano() == 0 && e.llegadas.tamano() == 0);
         std::cout << "OK comandoLoad archivos invalidos (atomico)\n";
     }
@@ -228,8 +228,8 @@ int main() {
         CHECK(contiene(cargar(e, {"workloads/solo_comentarios.txt"}),
                        "[INFO] El archivo 'workloads/solo_comentarios.txt' no contiene procesos."));
         std::string sin = cargar(e, {});
-        CHECK(contiene(sin, "[ERROR DE SINTAXIS]: Parámetros insuficientes.") && contiene(sin, "load <archivo>"));
-        CHECK(contiene(cargar(e, {"a", "b"}), "[ERROR DE SINTAXIS]: Demasiados parámetros."));
+        CHECK(contiene(sin, "[ERROR DE SINTAXIS]: Parametros insuficientes.") && contiene(sin, "load <archivo>"));
+        CHECK(contiene(cargar(e, {"a", "b"}), "[ERROR DE SINTAXIS]: Demasiados parametros."));
         CHECK(e.tabla.tamano() == 0 && e.llegadas.tamano() == 0);
         std::cout << "OK comandoLoad errores de ruta y argumentos\n";
     }
@@ -246,8 +246,8 @@ int main() {
         }
         Entorno e;
         std::string out = cargar(e, {ruta});
-        CHECK(contiene(out, "Se superó el máximo de 10000 procesos por archivo."));
-        CHECK(contiene(out, "no se cargó ningún proceso."));
+        CHECK(contiene(out, "Se supero el maximo de 10000 procesos por archivo."));
+        CHECK(contiene(out, "no se cargo ningun proceso."));
         CHECK(e.tabla.tamano() == 0 && e.llegadas.tamano() == 0);
         std::remove(ruta.c_str());
         std::cout << "OK comandoLoad archivo con mas del maximo\n";
@@ -286,17 +286,17 @@ int main() {
     {
         Entorno e;
         std::string out1 = cargar(e, {"workloads/invalido_mem_1.txt"});
-        CHECK(contiene(out1, "[ERROR]: Línea 3: Se esperaban 5 campos (NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME, TAM_KB) y hay 4."));
-        CHECK(contiene(out1, "tiene 1 línea(s) inválida(s): no se cargó ningún proceso."));
+        CHECK(contiene(out1, "[ERROR]: Linea 3: Se esperaban 5 campos (NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME, TAM_KB) y hay 4."));
+        CHECK(contiene(out1, "tiene 1 linea(s) invalida(s): no se cargo ningun proceso."));
         CHECK(e.tabla.tamano() == 0 && e.llegadas.tamano() == 0 && e.cola.vacia());
         TablaPaginas tp;
         CHECK(!e.memoria.obtener_snapshot_tabla(1, tp));
 
         std::string out2 = cargar(e, {"workloads/invalido_mem_2.txt"});
-        CHECK(contiene(out2, "[ERROR]: Línea 3: TAM_KB debe estar entre 1 y 64."));
-        CHECK(contiene(out2, "[ERROR]: Línea 4: TAM_KB debe estar entre 1 y 64."));
-        CHECK(contiene(out2, "[ERROR]: Línea 5: TAM_KB debe ser un número entero."));
-        CHECK(contiene(out2, "tiene 3 línea(s) inválida(s): no se cargó ningún proceso."));
+        CHECK(contiene(out2, "[ERROR]: Linea 3: TAM_KB debe estar entre 1 y 64."));
+        CHECK(contiene(out2, "[ERROR]: Linea 4: TAM_KB debe estar entre 1 y 64."));
+        CHECK(contiene(out2, "[ERROR]: Linea 5: TAM_KB debe ser un numero entero."));
+        CHECK(contiene(out2, "tiene 3 linea(s) invalida(s): no se cargo ningun proceso."));
         CHECK(e.tabla.tamano() == 0 && e.llegadas.tamano() == 0 && e.cola.vacia());
         CHECK(!e.memoria.obtener_snapshot_tabla(1, tp));
         std::cout << "OK comandoLoad invalido_mem_1 y invalido_mem_2 atomicos\n";

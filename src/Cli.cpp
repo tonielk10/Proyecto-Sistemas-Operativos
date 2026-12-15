@@ -20,6 +20,8 @@ Cli::Cli(ContextoCli& ctx) : ctx_(ctx) {
     comandos_["set_sched"] = comandoSetSched;
     comandos_["set_speed"] = comandoSetSpeed;
     comandos_["set_repl"] = comando_set_repl;
+    comandos_["mem"] = comando_mem;
+    comandos_["pagetable"] = comando_pagetable;
     comandos_["gantt"] = comandoGantt;
     comandos_["stats"] = comandoStats;
 }

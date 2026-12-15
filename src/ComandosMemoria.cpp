@@ -1,11 +1,32 @@
 // ComandosMemoria.cpp - Comandos CLI del subsistema de gestion de memoria (Fase II).
-// Dependencias: Comandos.h, Mensajes.h, ConstantesMemoria.h, <iostream>, <string>
+// Dependencias: Comandos.h, Mensajes.h, ConstantesMemoria.h, ParserEntero.h,
+//               <iomanip>, <iostream>, <sstream>, <string>
 
 #include "../include/Comandos.h"
 #include "../include/ConstantesMemoria.h"
 #include "../include/Mensajes.h"
+#include "../include/ParserEntero.h"
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <string>
+
+namespace {
+
+std::string formatear_secuencia(const std::vector<int>& secuencia) {
+    std::ostringstream oss;
+    oss << "[";
+    for (std::size_t i = 0; i < secuencia.size(); ++i) {
+        if (i > 0) {
+            oss << ", ";
+        }
+        oss << secuencia[i];
+    }
+    oss << "]";
+    return oss.str();
+}
+
+} // namespace
 
 /**
  * Cambia la politica de reemplazo de paginas en EstadoSimulador (FIFO o LRU).
@@ -13,25 +34,129 @@
  */
 void comando_set_repl(const std::vector<std::string>& args, ContextoCli& ctx) {
     if (args.empty()) {
-        std::cout << Mensajes::errorSintaxis("Parámetros insuficientes.", Mensajes::USO_SET_REPL) << "\n";
+        std::cout << Mensajes::errorSintaxis("Parametros insuficientes.", Mensajes::USO_SET_REPL) << "\n";
         return;
     }
     if (args.size() > 1) {
-        std::cout << Mensajes::errorSintaxis("Demasiados parámetros.", Mensajes::USO_SET_REPL) << "\n";
+        std::cout << Mensajes::errorSintaxis("Demasiados parametros.", Mensajes::USO_SET_REPL) << "\n";
         return;
     }
 
     const std::string& algoritmo = args[0];
     if (algoritmo == "FIFO") {
         ctx.estado.set_politica_reemplazo(PoliticaReemplazo::FIFO);
-        std::cout << Mensajes::mensajeOk("Política de reemplazo: FIFO") << "\n";
+        std::cout << Mensajes::mensajeOk("Politica de reemplazo: FIFO") << "\n";
         return;
     }
     if (algoritmo == "LRU") {
         ctx.estado.set_politica_reemplazo(PoliticaReemplazo::LRU);
-        std::cout << Mensajes::mensajeOk("Política de reemplazo: LRU") << "\n";
+        std::cout << Mensajes::mensajeOk("Politica de reemplazo: LRU") << "\n";
         return;
     }
 
-    std::cout << Mensajes::errorParametro("Algoritmo no reconocido. Algoritmos válidos: FIFO, LRU.") << "\n";
+    std::cout << Mensajes::errorParametro("Algoritmo no reconocido. Algoritmos validos: FIFO, LRU.") << "\n";
+}
+
+/**
+ * Muestra el mapa fisico de los 8 marcos de RAM (64 KB) y la politica de reemplazo activa.
+ * Toma snapshots independientes de EstadoSimulador y GestorMemoria sin locks anidados.
+ */
+void comando_mem(const std::vector<std::string>& args, ContextoCli& ctx) {
+    if (!args.empty()) {
+        std::cout << Mensajes::errorSintaxis("Este comando no recibe parametros.", Mensajes::USO_MEM) << "\n";
+        return;
+    }
+
+    const PoliticaReemplazo politica = ctx.estado.leer_politica_reemplazo();
+    const SnapshotRam ram = ctx.memoria.obtener_snapshot_ram();
+
+    const std::string borde(50, '=');
+    std::ostringstream out;
+    out << borde << "\n"
+        << "       MAPA DE MEMORIA PRINCIPAL (" << MEM_TOTAL_KB << " KB / "
+        << TOTAL_MARCOS << " Marcos de " << TAM_PAGINA_KB << " KB)\n"
+        << "       Politica de Reemplazo: " << nombrePoliticaReemplazo(politica)
+        << " | Conjunto Residente: " << MAX_MARCOS_POR_PROCESO << " marcos\n"
+        << borde << "\n";
+
+    for (const MarcoFisico& marco : ram.marcos) {
+        out << "Marco " << std::setw(2) << std::setfill('0') << marco.id_marco
+            << std::setfill(' ') << " : ";
+        if (marco.ocupado) {
+            out << "[PID " << marco.pid << " - Pag " << marco.pagina_logica << "]\n";
+        } else {
+            out << "[FREE]\n";
+        }
+    }
+
+    out << borde << "\n"
+        << "Marcos Ocupados: " << ram.marcos_ocupados << " / " << TOTAL_MARCOS
+        << " (" << std::fixed << std::setprecision(2) << ram.porcentaje_ocupacion() << "%)\n";
+
+    std::cout << out.str();
+}
+
+/**
+ * Muestra la tabla de paginas, secuencia de referencias y estado residente de un proceso por PID.
+ * Valida aridad/PID entero positivo y consulta snapshots separados sin locks anidados.
+ */
+void comando_pagetable(const std::vector<std::string>& args, ContextoCli& ctx) {
+    if (args.empty()) {
+        std::cout << Mensajes::errorSintaxis("Parametros insuficientes.", Mensajes::USO_PAGETABLE) << "\n";
+        return;
+    }
+    if (args.size() > 1) {
+        std::cout << Mensajes::errorSintaxis("Demasiados parametros.", Mensajes::USO_PAGETABLE) << "\n";
+        return;
+    }
+
+    long pid_long = 0;
+    if (parsearEntero(args[0], 1, 2147483647, pid_long) != ResultadoParseo::OK) {
+        std::cout << Mensajes::errorTipo("El PID debe ser un numero entero positivo.") << "\n";
+        return;
+    }
+
+    const int pid = static_cast<int>(pid_long);
+    TablaPaginas tp;
+    if (!ctx.memoria.obtener_snapshot_tabla(pid, tp)) {
+        std::cout << Mensajes::errorGeneral("PID " + std::to_string(pid) + " no existe") << "\n";
+        return;
+    }
+
+    PCB pcb(0, "", 0, 0, 0);
+    const std::string nombre = ctx.tabla.obtener(pid, pcb) ? pcb.nombre : tp.nombre_proceso;
+    const PoliticaReemplazo politica = ctx.estado.leer_politica_reemplazo();
+
+    const std::string borde(50, '=');
+    const std::string separador(65, '-');
+    std::ostringstream out;
+    out << borde << "\n"
+        << "TABLA DE PAGINAS - Proceso: " << nombre << " (PID: " << tp.pid << ")\n"
+        << "Tamano: " << tp.tam_kb << " KB | Total Paginas: " << tp.total_paginas
+        << " | Marcos: " << tp.marcos_asignados << "/" << MAX_MARCOS_POR_PROCESO << "\n"
+        << "Secuencia Generada (" << tp.secuencia_referencias.size() << " ticks): "
+        << formatear_secuencia(tp.secuencia_referencias) << "\n"
+        << borde << "\n"
+        << "Pag. Logica | Marco Fisico | Bit Presencia (P) | Info (Carga/Uso)\n"
+        << separador << "\n";
+
+    for (const EntradaPagina& entrada : tp.entradas) {
+        const std::string marco_str = entrada.presente ? std::to_string(entrada.marco_fisico) : "-";
+        const std::string bit_str = entrada.presente ? "1" : "0";
+        std::string info = "No cargada";
+        if (entrada.presente) {
+            info = (politica == PoliticaReemplazo::FIFO)
+                       ? ("Tick carga: " + std::to_string(entrada.tick_carga))
+                       : ("Ultimo uso: " + std::to_string(entrada.tick_ultimo_uso));
+        }
+
+        out << std::left
+            << std::setw(11) << entrada.pagina_logica << " | "
+            << std::setw(12) << marco_str << " | "
+            << std::setw(17) << bit_str << " | "
+            << info << "\n";
+    }
+
+    out << borde << "\n";
+    std::cout << out.str();
 }

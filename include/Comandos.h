@@ -36,5 +36,7 @@ void comandoStats(const std::vector<std::string>& args, ContextoCli& ctx);
 
 // Comandos de memoria (ComandosMemoria.cpp)
 void comando_set_repl(const std::vector<std::string>& args, ContextoCli& ctx);
+void comando_mem(const std::vector<std::string>& args, ContextoCli& ctx);
+void comando_pagetable(const std::vector<std::string>& args, ContextoCli& ctx);
 
 #endif // COMANDOS_H
