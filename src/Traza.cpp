@@ -1,4 +1,5 @@
 #include "../include/Traza.h"
+#include "../include/ConstantesMemoria.h"
 #include "../include/ParserEntero.h"
 #include "../include/ValidadorNombre.h"
 
@@ -72,13 +73,13 @@ ResultadoTraza parsearTraza(std::istream& entrada) {
         if (linea.empty() || linea[0] == '#') continue;
 
         std::vector<std::string> campos = separarCampos(linea);
-        if (campos.size() != 4) {
-            res.errores.push_back({numero, "Se esperaban 4 campos (NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME) y hay " +
+        if (campos.size() != 5) {
+            res.errores.push_back({numero, "Se esperaban 5 campos (NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME, TAM_KB) y hay " +
                                                std::to_string(campos.size()) + "."});
             continue;
         }
 
-        EntradaTraza e{campos[0], 0, 0, 0};
+        EntradaTraza e{campos[0], 0, 0, 0, 0};
         if (!nombreValido(e.nombre)) {
             res.errores.push_back({numero, "Nombre inválido (1 a 32 caracteres, sin espacios, comas ni caracteres de control)."});
             continue;
@@ -86,6 +87,7 @@ ResultadoTraza parsearTraza(std::istream& entrada) {
         std::string err = leerNumero(campos[1], 1, 1000000, "BURST_TIME", e.burst);
         if (err.empty()) err = leerNumero(campos[2], 1, 5, "PRIORIDAD", e.prioridad);
         if (err.empty()) err = leerNumero(campos[3], 0, 1000000, "ARRIVAL_TIME", e.llegada);
+        if (err.empty()) err = leerNumero(campos[4], TAM_KB_MIN, TAM_KB_MAX, "TAM_KB", e.tam_kb);
         if (!err.empty()) {
             res.errores.push_back({numero, err});
             continue;
