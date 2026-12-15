@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Genera la evidencia de concurrencia y memoria del simulador.
+# Genera la evidencia de concurrencia y memoria del simulador (Fase II).
 #
 # Uso (desde la raiz del repo):  bash scripts/generar_evidencia.sh
 # Variables opcionales:
 #   FACTOR_VG=4   multiplicador de las pausas para Valgrind/Helgrind (son mucho mas lentos)
 #   FACTOR_SAN=1  multiplicador de las pausas para los binarios con sanitizers
 #
-# Ejecuta, con `make`, las pruebas (normal y TSan), el simulador real con TSan y ASan/UBSan
-# (escenario1, escenario2, invalidos), y Valgrind memcheck y Helgrind sobre build/debug
-# (escenario1, escenario2). Un .txt por ejecucion en docs/evidencia/, mas RESUMEN.md.
-# Sigue aunque una ejecucion falle; termina con codigo != 0 si alguna tuvo reportes.
+# Ejecuta, con `make`, las pruebas (normal y TSan), escenarios de Fase II,
+# el simulador real con TSan y ASan/UBSan (escenario1, escenario2, invalidos),
+# y Valgrind memcheck y Helgrind sobre build/debug (escenario1, escenario2).
+# Un .txt por ejecucion en docs/evidencia/, mas RESUMEN.md.
+# Sigue aunque una ejecucion falle; termina con codigo != 0 si alguna tuvo reportes o fallos.
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -27,6 +28,7 @@ V_VG=$(valgrind --version 2>/dev/null || echo "no disponible")
 
 FILAS=()
 TOTAL_REPORTES=0
+TOTAL_FALLOS=0
 
 # ---------- Entradas del simulador (stdin con pausas) ----------
 esp() { sleep "$(awk -v s="$1" -v f="$FACTOR" 'BEGIN{print s*f}')"; }
@@ -38,30 +40,46 @@ entrada_escenario1() {
     cmd "pcb xyz"
     cmd "set_sched RR 2"
     cmd "set_speed 50"
-    cmd "create P1 5 2"
-    cmd "create P2 3 1"
-    cmd "create P3 2 3"
-    cmd "start" 0.4
-    cmd "ps"
-    cmd "pause"
-    cmd "pcb 1"
-    cmd "set_sched SRTF"
-    cmd "start" 4
-    cmd "ps"
-    cmd "gantt"
-    cmd "stats"
+    cmd "create Proc_A 5 32 1"
+    cmd "create Proc_B 3 16 2"
+    cmd "pagetable 1" 0.1
+    cmd "pagetable 2" 0.1
+    cmd "start" 0.15
+    cmd "mem" 0.05
+    cmd "pagetable 1" 0.05
+    cmd "pagefaults" 0.05
+    cmd "set_repl LRU" 0.05
+    cmd "pause" 0.15
+    cmd "ps" 0.1
+    cmd "pcb 1" 0.1
+    cmd "set_sched SRTF" 0.1
+    cmd "start" 2
+    cmd "ps" 0.1
+    cmd "mem" 0.1
+    cmd "pagefaults" 0.1
+    cmd "gantt" 0.1
+    cmd "stats" 0.1
     cmd "exit" 0
 }
 
 entrada_escenario2() {
     esp "${ARRANQUE:-0}"
-    cmd "set_sched SRTF"
-    cmd "set_speed 50"
-    cmd "load workloads/workload_test.txt"
-    cmd "start" 4
-    cmd "ps"
-    cmd "gantt"
-    cmd "stats"
+    cmd "set_repl LRU" 0.1
+    cmd "set_sched SRTF" 0.1
+    cmd "set_speed 50" 0.1
+    cmd "load workloads/prueba_mem.txt" 0.1
+    cmd "start" 0.2
+    cmd "mem" 0.05
+    cmd "pagetable 1" 0.05
+    cmd "pagefaults" 0.05
+    cmd "set_repl FIFO" 0.05
+    cmd "mem" 0.05
+    esp 2
+    cmd "ps" 0.1
+    cmd "mem" 0.1
+    cmd "pagefaults" 0.1
+    cmd "gantt" 0.1
+    cmd "stats" 0.1
     cmd "exit" 0
 }
 
@@ -70,14 +88,35 @@ entrada_invalidos() {
     cmd "set_speed 50" 0.1
     cmd "create" 0.1
     cmd "create A" 0.1
-    cmd "create A abc" 0.1
-    cmd "create A 0" 0.1
-    cmd "create A -3" 0.1
-    cmd "create A 5 x" 0.1
-    cmd "create A 5 2 extra" 0.1
-    cmd "create ok1 6 1" 0.1
-    cmd "start" 0.3
-    cmd "create ok2 3 2" 0.1
+    cmd "create A 5" 0.1
+    cmd "create A abc 16" 0.1
+    cmd "create A 0 16" 0.1
+    cmd "create A -3 16" 0.1
+    cmd "create A 5 abc" 0.1
+    cmd "create A 5 0" 0.1
+    cmd "create A 5 -8" 0.1
+    cmd "create A 5 65" 0.1
+    cmd "create A 5 16 x" 0.1
+    cmd "create A 5 16 2 extra" 0.1
+    cmd "set_repl" 0.1
+    cmd "set_repl OPT" 0.1
+    cmd "set_repl fifo" 0.1
+    cmd "set_repl FIFO extra" 0.1
+    cmd "mem extra" 0.1
+    cmd "pagetable" 0.1
+    cmd "pagetable 1 2" 0.1
+    cmd "pagetable abc" 0.1
+    cmd "pagetable 0" 0.1
+    cmd "pagetable -1" 0.1
+    cmd "pagetable 99999" 0.1
+    cmd "pagefaults extra" 0.1
+    cmd "create ok1 6 32 1" 0.1
+    cmd "start" 0.15
+    cmd "mem" 0.05
+    cmd "pagetable 1" 0.05
+    cmd "pagefaults" 0.05
+    cmd "set_repl LRU" 0.05
+    cmd "create ok2 3 16 2" 0.1
     cmd "ps extra" 0.1
     cmd "pcb" 0.1
     cmd "pcb 1 2" 0.1
@@ -105,7 +144,7 @@ entrada_invalidos() {
     printf '\n\n   \n'
     printf '%03000d\n' 0 | tr '0' 'x'          # linea de 3000 caracteres
     esp 0.1
-    printf 'create ctrl\001x 5\n'               # caracter de control
+    printf 'create ctrl\001x 5 16\n'          # caracter de control
     esp 0.1
     cmd "load" 0.1
     cmd "load a b" 0.1
@@ -113,9 +152,13 @@ entrada_invalidos() {
     cmd "load workloads" 0.1
     cmd "load workloads/invalido_1.txt" 0.1
     cmd "load workloads/invalido_2.txt" 0.1
-    cmd "create ok3 2 3" 0.1
-    cmd "start" 3
-    cmd "ps"
+    cmd "load workloads/invalido_mem_1.txt" 0.1
+    cmd "load workloads/invalido_mem_2.txt" 0.1
+    cmd "create ok3 2 8 3" 0.1
+    cmd "start" 2
+    cmd "ps" 0.1
+    cmd "mem" 0.1
+    cmd "pagefaults" 0.1
     cmd "exit" 0
 }
 
@@ -166,7 +209,10 @@ registrar() {
             detalle="$rep sanitizer, $f pruebas FALLO" ;;
     esac
     local res=OK
-    if [ "$rc" -ne 0 ] || [ "$rep" -ne 0 ]; then res=FALLO; fi
+    if [ "$rc" -ne 0 ] || [ "$rep" -ne 0 ]; then
+        res=FALLO
+        TOTAL_FALLOS=$((TOTAL_FALLOS + 1))
+    fi
     TOTAL_REPORTES=$((TOTAL_REPORTES + rep))
     FILAS+=("| $herr | $ent | $res | $detalle | $FECHA | $COMMIT | \`${log#$DIR/}\` |")
     echo "[$res] $herr / $ent ($detalle)"
@@ -177,10 +223,12 @@ echo "== Compilando =="
 make debug tsan asan > "$DIR/compilacion.txt" 2>&1 || { echo "Fallo la compilacion, ver $DIR/compilacion.txt"; exit 2; }
 rm -f "$DIR/compilacion.txt"
 
-# ---------- 1. Pruebas ----------
-echo "== Pruebas =="
+# ---------- 1. Pruebas y escenarios ----------
+echo "== Pruebas y escenarios =="
 ejecutar "$DIR/tests_normal.txt" - make test; registrar "make test" "-" $? "$DIR/tests_normal.txt" tests
 ejecutar "$DIR/tests_tsan.txt" - make test-tsan; registrar "make test-tsan" "-" $? "$DIR/tests_tsan.txt" tests
+ejecutar "$DIR/escenario1_fase2.txt" - bash tests/escenario1_fase2.sh; registrar "Escenario 1 Fase II" "escenario1_fase2.sh" $? "$DIR/escenario1_fase2.txt" tests
+ejecutar "$DIR/escenario2_fase2.txt" - bash tests/escenario2_fase2.sh; registrar "Escenario 2 Fase II" "escenario2_fase2.sh" $? "$DIR/escenario2_fase2.txt" tests
 
 # ---------- 2. Simulador real con sanitizers ----------
 echo "== Simulador real =="
@@ -213,6 +261,7 @@ done
     echo "- Compilador: $V_GCC"
     echo "- Valgrind: $V_VG"
     echo "- Reportes totales: $TOTAL_REPORTES"
+    echo "- Fallos totales: $TOTAL_FALLOS"
     echo
     echo "| Herramienta | Entrada | Resultado | Reportes | Fecha | Commit | Log |"
     echo "|---|---|---|---|---|---|---|"
@@ -221,5 +270,5 @@ done
     echo "Los reportes marcados como \`suppressed\` por Valgrind/Helgrind no se cuentan."
 } > "$DIR/RESUMEN.md"
 
-echo "Reportes totales: $TOTAL_REPORTES (ver $DIR/RESUMEN.md)"
-[ "$TOTAL_REPORTES" -eq 0 ]
+echo "Reportes totales: $TOTAL_REPORTES | Fallos totales: $TOTAL_FALLOS (ver $DIR/RESUMEN.md)"
+[ "$TOTAL_REPORTES" -eq 0 ] && [ "$TOTAL_FALLOS" -eq 0 ]
