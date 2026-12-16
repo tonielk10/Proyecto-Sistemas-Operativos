@@ -6,7 +6,7 @@
 EstadoSimulador::EstadoSimulador()
     : clock_ticks_(0), ms_por_tick_(1000), politica_(Politica::RR),
       quantum_(2), politica_reemplazo_(PoliticaReemplazo::FIFO),
-      pausado_(true), apagar_(false) {
+      pausado_(true), pasos_pendientes_(0), apagar_(false) {
     pthread_mutex_init(&mutex_, nullptr);
     pthread_cond_init(&cond_, nullptr);
 }
@@ -39,7 +39,15 @@ void EstadoSimulador::set_politica_reemplazo(PoliticaReemplazo p) {
 void EstadoSimulador::iniciar() {
     Cerrojo c(mutex_);
     pausado_ = false;
+    pasos_pendientes_ = 0;
     pthread_cond_broadcast(&cond_);
+}
+
+void EstadoSimulador::solicitar_paso() {
+    Cerrojo c(mutex_);
+    if (!pausado_ || apagar_) return;
+    ++pasos_pendientes_;
+    pthread_cond_signal(&cond_);
 }
 
 void EstadoSimulador::pausar() {
@@ -59,6 +67,24 @@ bool EstadoSimulador::esperar_si_pausado() {
     // while y no if: pthread_cond_wait puede despertar espuriamente, hay que re-evaluar.
     while (pausado_ && !apagar_) pthread_cond_wait(&cond_, &mutex_);
     return !apagar_;
+}
+
+bool EstadoSimulador::esperar_siguiente_tick(bool& es_paso) {
+    Cerrojo c(mutex_);
+    while (pausado_ && pasos_pendientes_ <= 0 && !apagar_) {
+        pthread_cond_wait(&cond_, &mutex_);
+    }
+    if (apagar_) {
+        es_paso = false;
+        return false;
+    }
+    if (pausado_ && pasos_pendientes_ > 0) {
+        --pasos_pendientes_;
+        es_paso = true;
+    } else {
+        es_paso = false;
+    }
+    return true;
 }
 
 ConfigTick EstadoSimulador::leer_config() const {

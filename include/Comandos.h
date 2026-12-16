@@ -28,6 +28,7 @@ void comandoPause(const std::vector<std::string>& args, ContextoCli& ctx);
 void comandoHelp(const std::vector<std::string>& args, ContextoCli& ctx);
 void comandoSetSched(const std::vector<std::string>& args, ContextoCli& ctx);
 void comandoSetSpeed(const std::vector<std::string>& args, ContextoCli& ctx);
+void comandoGui(const std::vector<std::string>& args, ContextoCli& ctx);
 
 // Comandos de reporte (ComandosReportes.cpp)
 void comandoPcb(const std::vector<std::string>& args, ContextoCli& ctx);

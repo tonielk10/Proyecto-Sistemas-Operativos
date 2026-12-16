@@ -60,8 +60,9 @@ void Motor::bucle() {
     int pid_actual = 0;
     int quantum_usado = 0;
     Politica anterior = Politica::RR;
+    bool es_paso = false;
 
-    while (estado_.esperar_si_pausado()) {
+    while (estado_.esperar_siguiente_tick(es_paso)) {
         ConfigTick cfg = estado_.leer_config();
         int reloj = estado_.leer_reloj();
         if (cfg.politica != anterior) {
@@ -90,8 +91,8 @@ void Motor::bucle() {
             if (llegadas_.hay_pendientes()) {
                 gantt_.registrar_tick(reloj, 0, "IDLE");
                 estado_.avanzar_reloj();
-                dormir_ms(cfg.ms_por_tick);
-            } else {
+                if (!es_paso) dormir_ms(cfg.ms_por_tick);
+            } else if (!es_paso) {
                 estado_.pausar();
                 Cerrojo salida(mutex_salida);
                 std::cout << Mensajes::mensajeInfo("Simulacion finalizada: no quedan procesos pendientes.") << std::endl;
@@ -150,6 +151,6 @@ void Motor::bucle() {
             pid_actual = 0;
             quantum_usado = 0;
         }
-        dormir_ms(cfg.ms_por_tick);
+        if (!es_paso) dormir_ms(cfg.ms_por_tick);
     }
 }

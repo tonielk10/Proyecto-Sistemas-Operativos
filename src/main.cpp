@@ -12,6 +12,7 @@
 #include "../include/GestorProcesos.h"
 #include "../include/Motor.h"
 #include "../include/RegistroGantt.h"
+#include "../include/InterfazGrafica.h"
 
 int main() {
     EstadoSimulador estado;
@@ -24,10 +25,13 @@ int main() {
     Motor motor(estado, tabla, cola, llegadas, gestor, gantt, memoria);
     ContextoCli ctx{estado, tabla, cola, llegadas, gestor, memoria};
     ctx.gantt = &gantt;
+    InterfazGrafica gui(ctx);
+    ctx.gui = &gui;
 
     motor.iniciar_hilo();
     Cli cli(ctx);
     cli.ejecutar();
+    gui.detener_y_unir();
     motor.detener_y_unir();
     return 0;
 }

@@ -13,6 +13,8 @@
 #include "GestorMemoria.h"
 #include "RegistroGantt.h"
 
+class InterfazGrafica;
+
 struct ContextoCli {
     EstadoSimulador& estado;
     TablaProcesos& tabla;
@@ -22,6 +24,7 @@ struct ContextoCli {
     GestorMemoria& memoria;
     bool salir = false;   // un comando lo pone en true para cerrar la consola
     RegistroGantt* gantt = nullptr;  // al final y como puntero para no romper inicializaciones existentes
+    InterfazGrafica* gui = nullptr;
 };
 
 #endif // CONTEXTOCLI_H

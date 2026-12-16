@@ -24,6 +24,7 @@ namespace Mensajes {
     inline const std::string USO_GANTT      = "gantt";
     inline const std::string USO_STATS      = "stats";
     inline const std::string USO_HELP       = "help";
+    inline const std::string USO_GUI        = "gui";
     inline const std::string USO_EXIT       = "exit";
 
     // Funciones de formateo de errores (devuelven el texto sin salto de línea al final)

@@ -23,7 +23,9 @@ Marcel Castro
 
 ```bash
 make            # compila la variante release en build/release/simulador
+make GUI=1      # compila con interfaz grafica Dear ImGui (requiere libglfw3-dev y libgl1-mesa-dev)
 make run        # compila (si hace falta) y ejecuta el simulador
+make run GUI=1  # ejecuta la variante con interfaz grafica (comando 'gui' en la CLI)
 make debug      # -g -O0           -> build/debug/simulador
 make tsan       # ThreadSanitizer  -> build/tsan/simulador
 make asan       # Address + UBSan  -> build/asan/simulador
