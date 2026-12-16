@@ -171,6 +171,10 @@ void aplicarEstiloSuizo() {
     c[ImGuiCol_ScrollbarGrab]        = COL_SECUNDARIO;
     c[ImGuiCol_ScrollbarGrabHovered] = COL_TINTA;
     c[ImGuiCol_ScrollbarGrabActive]  = COL_TINTA;
+    c[ImGuiCol_SliderGrab]           = COL_TINTA;
+    c[ImGuiCol_SliderGrabActive]     = COL_NARANJA;
+    c[ImGuiCol_CheckMark]            = COL_TINTA;
+    c[ImGuiCol_NavHighlight]         = COL_NARANJA;
 }
 
 struct FuentesGui {
@@ -487,7 +491,8 @@ void InterfazGrafica::bucle_gui() {
         ImGui::SetNextWindowSize(vp->Size);
         ImGuiWindowFlags root_flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
                                       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-                                      ImGuiWindowFlags_NoBringToFrontOnFocus;
+                                      ImGuiWindowFlags_NoBringToFrontOnFocus |
+                                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
         ImGui::Begin("Root1B", nullptr, root_flags);
         ImGui::PopStyleVar();
@@ -498,7 +503,8 @@ void InterfazGrafica::bucle_gui() {
         const float rail_w = std::max(290.0f, std::min(340.0f, W * 0.24f));
 
         // ================= BARRA SUPERIOR =================
-        ImGui::BeginChild("TopBar", ImVec2(W, top_h), true);
+        ImGui::BeginChild("TopBar", ImVec2(W, top_h), true,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         {
             ImGui::SetCursorPos(ImVec2(14, 10));
             ImGui::PushFont(fuentes.bold);
@@ -531,9 +537,12 @@ void InterfazGrafica::bucle_gui() {
                 dl->AddRect(p0, p1, IM_COL32(20, 20, 20, 255));
             }
 
-            // Derecha: PLAY / PAUSE / STEP >|
+            // Derecha: PLAY / PAUSE / STEP >| | [ X ]
             const float btn_w = 88.0f;
-            const float right_x = W - (btn_w * 3 + 36.0f);
+            const float close_w = 36.0f;
+            const float close_h = 32.0f;
+            const float div_gap = 10.0f;
+            const float right_x = W - (btn_w * 3.0f + 16.0f + div_gap * 2.0f + close_w + 18.0f);
             ImGui::SetCursorPos(ImVec2(right_x, 16));
 
             if (!pausado) {
@@ -575,7 +584,32 @@ void InterfazGrafica::bucle_gui() {
             }
             ImGui::EndDisabled();
             if (!pausado && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("Pausa la simulacion para avanzar paso a paso");
+                ImGui::SetTooltip("Pausa la simulación para avanzar paso a paso");
+            }
+
+            // Divisor vertical 1px en #141414 y botón de cierre [ X ]
+            ImGui::SameLine(0.0f, div_gap);
+            const ImVec2 div_pos = ImGui::GetCursorScreenPos();
+            dl->AddLine(ImVec2(div_pos.x, div_pos.y + 1.0f),
+                        ImVec2(div_pos.x, div_pos.y + 33.0f),
+                        IM_COL32(20, 20, 20, 255), 1.0f);
+            ImGui::Dummy(ImVec2(1.0f, 34.0f));
+            ImGui::SameLine(0.0f, div_gap);
+            ImGui::SetCursorPosY(17.0f);
+
+            const ImVec2 close_pos = ImGui::GetCursorScreenPos();
+            const bool close_hov = ImGui::IsMouseHoveringRect(
+                close_pos, ImVec2(close_pos.x + close_w, close_pos.y + close_h));
+            ImGui::PushStyleColor(ImGuiCol_Button, COL_PANEL);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_ERR);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, COL_ERR);
+            ImGui::PushStyleColor(ImGuiCol_Text, close_hov ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f) : COL_TINTA);
+            if (ImGui::Button("X##close_gui", ImVec2(close_w, close_h))) {
+                glfwSetWindowShouldClose(win, GLFW_TRUE);
+            }
+            ImGui::PopStyleColor(4);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("Cerrar ventana gráfica (puedes reabrirla con 'gui')");
             }
         }
         ImGui::EndChild();
@@ -585,10 +619,11 @@ void InterfazGrafica::bucle_gui() {
         ImGui::SetCursorPos(ImVec2(0, top_h));
 
         // --- RIEL IZQUIERDO ---
-        ImGui::BeginChild("LeftRail", ImVec2(rail_w, body_h), true);
+        ImGui::BeginChild("LeftRail", ImVec2(rail_w, body_h), true,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         {
             ImGui::PushFont(fuentes.bold);
-            ImGui::Text("POLITICAS");
+            ImGui::Text("POLÍTICAS");
             ImGui::PopFont();
             ImGui::Separator();
 
@@ -655,9 +690,20 @@ void InterfazGrafica::bucle_gui() {
             long tam_preview = 0;
             if (parsearEntero(st.tam_buf, TAM_KB_MIN, TAM_KB_MAX, tam_preview) == ResultadoParseo::OK) {
                 ImGui::SameLine();
-                ImGui::TextColored(COL_SECUNDARIO, "(= %d pags)", calcular_total_paginas(static_cast<int>(tam_preview)));
+                ImGui::TextColored(COL_SECUNDARIO, "(= %d págs)", calcular_total_paginas(static_cast<int>(tam_preview)));
             }
-            ImGui::SliderInt("Prio", &st.prio, 1, 5);
+            {
+                char prio_buf[8];
+                std::snprintf(prio_buf, sizeof(prio_buf), "%d", st.prio);
+                if (ImGui::Button("-##prio") && st.prio > 1) --st.prio;
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(38.0f);
+                ImGui::InputText("##prio_val", prio_buf, sizeof(prio_buf), ImGuiInputTextFlags_ReadOnly);
+                ImGui::SameLine();
+                if (ImGui::Button("+##prio") && st.prio < 5) ++st.prio;
+                ImGui::SameLine();
+                ImGui::Text("Prio");
+            }
 
             ImGui::PushStyleColor(ImGuiCol_Button, COL_NARANJA);
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, COL_NARANJA_HOV);
@@ -666,7 +712,7 @@ void InterfazGrafica::bucle_gui() {
                 std::string nom(st.nombre_buf);
                 long burst = 0, tam = 0;
                 if (!nombreValido(nom)) {
-                    ponerBanner(st, NivelBanner::ERROR, "[ERROR] Nombre invalido (1-32 chars, sin espacios/comas).");
+                    ponerBanner(st, NivelBanner::ERROR, "[ERROR] Nombre inválido (1-32 chars, sin espacios/comas).");
                 } else if (parsearEntero(st.burst_buf, 1, 1000000, burst) != ResultadoParseo::OK) {
                     ponerBanner(st, NivelBanner::ERROR, "[ERROR] Burst debe ser entero entre 1 y 1000000.");
                 } else if (parsearEntero(st.tam_buf, TAM_KB_MIN, TAM_KB_MAX, tam) != ResultadoParseo::OK) {
@@ -710,17 +756,26 @@ void InterfazGrafica::bucle_gui() {
                 ejecutarCargaLote(ctx_, st, st.ruta_lote_buf);
             }
 
-            // Banner inline de feedback
+            // Banner inline de feedback (sin solapamiento con el botón cerrar)
             if (st.nivel_banner != NivelBanner::NINGUNO) {
                 ImGui::Spacing();
                 ImVec4 col_b = (st.nivel_banner == NivelBanner::OK) ? COL_OK :
                                (st.nivel_banner == NivelBanner::INFO ? COL_WARN : COL_ERR);
-                ImGui::PushStyleColor(ImGuiCol_Border, col_b);
-                ImGui::BeginChild("BannerMsg", ImVec2(-1, 44), true);
-                ImGui::TextColored(col_b, "%s", st.texto_banner.c_str());
-                ImGui::SameLine(ImGui::GetContentRegionAvail().x - 16);
-                if (ImGui::SmallButton("x")) st.nivel_banner = NivelBanner::NINGUNO;
-                ImGui::EndChild();
+                ImGui::PushStyleColor(ImGuiCol_TableBorderStrong, col_b);
+                if (ImGui::BeginTable("BannerTbl", 2,
+                                      ImGuiTableFlags_BordersOuter | ImGuiTableFlags_SizingStretchProp)) {
+                    ImGui::TableSetupColumn("Msg", ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::TableSetupColumn("Close", ImGuiTableColumnFlags_WidthFixed, 26.0f);
+                    ImGui::TableNextRow();
+                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(COL_PANEL));
+                    ImGui::TableNextColumn();
+                    ImGui::PushStyleColor(ImGuiCol_Text, col_b);
+                    ImGui::TextWrapped("%s", st.texto_banner.c_str());
+                    ImGui::PopStyleColor();
+                    ImGui::TableNextColumn();
+                    if (ImGui::SmallButton("x##cerrar_banner")) st.nivel_banner = NivelBanner::NINGUNO;
+                    ImGui::EndTable();
+                }
                 ImGui::PopStyleColor();
             }
 
@@ -734,7 +789,7 @@ void InterfazGrafica::bucle_gui() {
             if (ImGui::BeginTable("TblPs", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY)) {
                 ImGui::TableSetupColumn("PID", ImGuiTableColumnFlags_WidthFixed, 34.0f);
                 ImGui::TableSetupColumn("Nombre");
-                ImGui::TableSetupColumn("Estado", ImGuiTableColumnFlags_WidthFixed, 82.0f);
+                ImGui::TableSetupColumn("Estado", ImGuiTableColumnFlags_WidthFixed, 98.0f);
                 ImGui::TableSetupColumn("Rest", ImGuiTableColumnFlags_WidthFixed, 40.0f);
                 ImGui::TableHeadersRow();
                 for (const auto& p : procesos) {
@@ -761,25 +816,45 @@ void InterfazGrafica::bucle_gui() {
         // --- AREA PRINCIPAL DERECHA ---
         ImGui::SetCursorPos(ImVec2(rail_w, top_h));
         const float main_w = W - rail_w;
-        const float gantt_h = 74.0f;
-        const float ram_h = std::max(210.0f, (body_h - gantt_h) * 0.42f);
-        const float mid_h = body_h - gantt_h - ram_h;
 
-        ImGui::BeginChild("RightArea", ImVec2(main_w, body_h), false);
+        ImGui::BeginChild("RightArea", ImVec2(main_w, body_h), false,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         {
+            const float avail_y = ImGui::GetContentRegionAvail().y;
+            const float sep_y = ImGui::GetStyle().ItemSpacing.y;
+            const float altura_gantt = 86.0f;
+            float altura_ram = std::clamp(avail_y * 0.36f, 235.0f, 250.0f);
+            float altura_media = avail_y - altura_ram - altura_gantt - sep_y * 2.0f;
+            if (altura_media < 140.0f) {
+                altura_media = 140.0f;
+                altura_ram = std::max(180.0f, avail_y - altura_media - altura_gantt - sep_y * 2.0f);
+            }
+
             // 1) PHYSICAL RAM // 8 MARCOS DE 8 KB
-            ImGui::BeginChild("RamPanel", ImVec2(main_w, ram_h), true);
+            ImGui::BeginChild("RamPanel", ImVec2(main_w, altura_ram), true,
+                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
             {
                 ImGui::PushFont(fuentes.bold);
                 ImGui::Text("PHYSICAL RAM // 8 MARCOS DE 8 KB");
                 ImGui::PopFont();
-                ImGui::SameLine(main_w - 430.0f);
                 if (!hist.eventos.empty()) {
                     const auto& ult = hist.eventos.back();
-                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colorEvento(ult.tipo)),
-                                       "%s", textoEventoCorto(ult).c_str());
+                    std::string resumen = textoEventoCorto(ult);
+                    std::string callout = (ram.marcos_ocupados == 0 && hist.resumen.total_referencias > 0)
+                                              ? ("RAM LIBERADA (0/8) // ÚLTIMO: " + resumen)
+                                              : resumen;
+                    const float txt_w = ImGui::CalcTextSize(callout.c_str()).x;
+                    const float rx = std::max(320.0f, ImGui::GetWindowContentRegionMax().x - txt_w);
+                    ImGui::SameLine(rx);
+                    ImVec4 col_callout = (ram.marcos_ocupados == 0 && hist.resumen.total_referencias > 0)
+                                             ? COL_SECUNDARIO
+                                             : ImGui::ColorConvertU32ToFloat4(colorEvento(ult.tipo));
+                    ImGui::TextColored(col_callout, "%s", callout.c_str());
                 } else {
-                    ImGui::TextColored(COL_SECUNDARIO, "SIN ACCESOS AUN");
+                    const char* sin_acc = "SIN ACCESOS AÚN";
+                    const float txt_w = ImGui::CalcTextSize(sin_acc).x;
+                    ImGui::SameLine(std::max(320.0f, ImGui::GetWindowContentRegionMax().x - txt_w));
+                    ImGui::TextColored(COL_SECUNDARIO, "%s", sin_acc);
                 }
 
                 const int next_victim = tiene_tp_sel ? calcularNextVictimMarco(tp_sel, cfg.politica_memoria) : -1;
@@ -822,7 +897,7 @@ void InterfazGrafica::bucle_gui() {
                         dl->AddText(fuentes.bold, 15.0f, ImVec2(p0.x + 10.0f, p1.y - 38.0f), fg, l1);
                     } else {
                         dl->AddText(fuentes.bold, 15.0f, ImVec2(p0.x + 10.0f, p1.y - 38.0f), fg, "[FREE]");
-                        dl->AddText(ImVec2(p0.x + 10.0f, p1.y - 20.0f), fg, "VACIO // 8 KB");
+                        dl->AddText(ImVec2(p0.x + 10.0f, p1.y - 20.0f), fg, "VACÍO // 8 KB");
                     }
                 }
             }
@@ -830,20 +905,44 @@ void InterfazGrafica::bucle_gui() {
 
             // 2) ZONA MEDIA 50% / 50%
             const float half_w = main_w * 0.5f;
-            ImGui::BeginChild("PageTablePanel", ImVec2(half_w, mid_h), true);
+            ImGui::BeginChild("PageTablePanel", ImVec2(half_w, altura_media), true,
+                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
             {
                 if (tiene_tp_sel) {
                     ImGui::PushFont(fuentes.bold);
-                    ImGui::Text("TABLA DE PAGINAS // PID %d (%s)", tp_sel.pid, tp_sel.nombre_proceso.c_str());
+                    ImGui::Text("TABLA DE PÁGINAS // PID %d (%s)", tp_sel.pid, tp_sel.nombre_proceso.c_str());
                     ImGui::PopFont();
                     ImGui::TextColored(COL_SECUNDARIO, "CONJUNTO RESIDENTE: %d / %d MARCOS MAX",
                                        tp_sel.marcos_asignados, MAX_MARCOS_POR_PROCESO);
+
+                    // Secuencia de referencias con indicador del tick en curso
+                    int idx_actual = -1;
+                    for (const auto& p : procesos) {
+                        if (p.PID == tp_sel.pid) {
+                            if (p.estado != EstadoProceso::TERMINATED) {
+                                idx_actual = p.tiempo_rafaga - p.tiempo_restante;
+                            }
+                            break;
+                        }
+                    }
+                    std::string seq_txt = "SECUENCIA (" + std::to_string(tp_sel.secuencia_referencias.size()) + " ticks): [";
+                    for (std::size_t i = 0; i < tp_sel.secuencia_referencias.size(); ++i) {
+                        if (i > 0) seq_txt += ", ";
+                        if (static_cast<int>(i) == idx_actual) {
+                            seq_txt += ">" + std::to_string(tp_sel.secuencia_referencias[i]) + "<";
+                        } else {
+                            seq_txt += std::to_string(tp_sel.secuencia_referencias[i]);
+                        }
+                    }
+                    seq_txt += "]";
+                    ImGui::TextWrapped("%s", seq_txt.c_str());
+
                     if (ImGui::BeginTable("TblPag", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY)) {
-                        ImGui::TableSetupColumn("PAG");
+                        ImGui::TableSetupColumn("PÁG");
                         ImGui::TableSetupColumn("MARCO");
                         ImGui::TableSetupColumn("P");
                         ImGui::TableSetupColumn("CARGA");
-                        ImGui::TableSetupColumn("ULT. USO");
+                        ImGui::TableSetupColumn("ÚLT. USO");
                         ImGui::TableHeadersRow();
                         for (const auto& e : tp_sel.entradas) {
                             ImGui::TableNextRow();
@@ -852,22 +951,27 @@ void InterfazGrafica::bucle_gui() {
                             if (e.presente) ImGui::Text("%02d", e.marco_fisico);
                             else ImGui::Text("-");
                             ImGui::TableNextColumn(); ImGui::Text("%d", e.presente ? 1 : 0);
-                            ImGui::TableNextColumn(); ImGui::Text("%d", e.tick_carga);
-                            ImGui::TableNextColumn(); ImGui::Text("%d", e.tick_ultimo_uso);
+                            ImGui::TableNextColumn();
+                            if (e.tick_carga < 0) ImGui::Text("-");
+                            else ImGui::Text("%d", e.tick_carga);
+                            ImGui::TableNextColumn();
+                            if (e.tick_ultimo_uso < 0) ImGui::Text("-");
+                            else ImGui::Text("%d", e.tick_ultimo_uso);
                         }
                         ImGui::EndTable();
                     }
                 } else {
                     ImGui::PushFont(fuentes.bold);
-                    ImGui::Text("TABLA DE PAGINAS");
+                    ImGui::Text("TABLA DE PÁGINAS");
                     ImGui::PopFont();
-                    ImGui::TextColored(COL_SECUNDARIO, "Crea o carga un proceso para inspeccionar su tabla de paginas.");
+                    ImGui::TextColored(COL_SECUNDARIO, "Crea o carga un proceso para inspeccionar su tabla de páginas.");
                 }
             }
             ImGui::EndChild();
 
             ImGui::SameLine(0, 0);
-            ImGui::BeginChild("EventLogPanel", ImVec2(main_w - half_w, mid_h), true);
+            ImGui::BeginChild("EventLogPanel", ImVec2(main_w - half_w, altura_media), true,
+                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
             {
                 ImGui::PushFont(fuentes.bold);
                 ImGui::Text("EVENT LOG // HISTORIAL DE MEMORIA");
@@ -883,12 +987,14 @@ void InterfazGrafica::bucle_gui() {
                     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colorEvento(it->tipo)),
                                        "[T%02d] %s", it->tick, textoEventoCorto(*it).c_str());
                 }
+                ImGui::Dummy(ImVec2(0.0f, 10.0f));
                 ImGui::EndChild();
             }
             ImGui::EndChild();
 
             // 3) GANTT
-            ImGui::BeginChild("GanttPanel", ImVec2(main_w, gantt_h), true, ImGuiWindowFlags_HorizontalScrollbar);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 6.0f));
+            ImGui::BeginChild("GanttPanel", ImVec2(main_w, altura_gantt), true, ImGuiWindowFlags_HorizontalScrollbar);
             {
                 ImGui::PushFont(fuentes.bold);
                 ImGui::Text("DIAGRAMA DE GANTT // CPU ALLOCATION TIMELINE");
@@ -897,23 +1003,34 @@ void InterfazGrafica::bucle_gui() {
                 const ImVec2 p0 = ImGui::GetCursorScreenPos();
                 const float px_por_tick = 32.0f;
                 float max_x = 0.0f;
+                int max_tick = 0;
                 for (const auto& seg : gantt) {
                     float x0 = p0.x + seg.inicio * px_por_tick;
                     float x1 = p0.x + seg.fin * px_por_tick;
                     max_x = std::max(max_x, x1 - p0.x);
+                    max_tick = std::max(max_tick, seg.fin);
                     ImU32 bg = (seg.pid == 0) ? IM_COL32(226, 223, 215, 255) : colorParaPid(seg.pid).fondo;
                     ImU32 fg = (seg.pid == 0) ? IM_COL32(20, 20, 20, 255) : colorParaPid(seg.pid).texto;
-                    dl->AddRectFilled(ImVec2(x0, p0.y), ImVec2(x1, p0.y + 26.0f), bg);
-                    dl->AddRect(ImVec2(x0, p0.y), ImVec2(x1, p0.y + 26.0f), IM_COL32(20, 20, 20, 255));
-                    dl->AddText(ImVec2(x0 + 4.0f, p0.y + 5.0f), fg, seg.nombre.c_str());
+                    dl->AddRectFilled(ImVec2(x0, p0.y), ImVec2(x1, p0.y + 24.0f), bg);
+                    dl->AddRect(ImVec2(x0, p0.y), ImVec2(x1, p0.y + 24.0f), IM_COL32(20, 20, 20, 255));
+                    dl->AddText(ImVec2(x0 + 4.0f, p0.y + 4.0f), fg, seg.nombre.c_str());
                 }
-                ImGui::Dummy(ImVec2(std::max(max_x + 20.0f, 100.0f), 32.0f));
+                // Regla inferior de ticks (00, 02, 04...)
+                const float rule_y = p0.y + 26.0f;
+                for (int t = 0; t <= max_tick; t += 2) {
+                    float tx = p0.x + t * px_por_tick;
+                    char tbuf[16];
+                    std::snprintf(tbuf, sizeof(tbuf), "%02d", t);
+                    dl->AddText(ImVec2(tx, rule_y), IM_COL32(92, 90, 84, 255), tbuf);
+                }
+                ImGui::Dummy(ImVec2(std::max(max_x + 20.0f, 100.0f), 40.0f));
                 if (reloj != st.ultimo_reloj_gantt) {
                     st.ultimo_reloj_gantt = reloj;
                     ImGui::SetScrollHereX(1.0f);
                 }
             }
             ImGui::EndChild();
+            ImGui::PopStyleVar();
         }
         ImGui::EndChild();
 
