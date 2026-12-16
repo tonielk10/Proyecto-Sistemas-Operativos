@@ -7,3 +7,7 @@ tests/test_tokenizador.exe
 *,pdf
 *.exe
 build/
+.vscode
+launch.json
+tasks.json
+
