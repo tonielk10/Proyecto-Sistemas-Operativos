@@ -25,6 +25,7 @@ Cli::Cli(ContextoCli& ctx) : ctx_(ctx) {
     comandos_["pagefaults"] = comando_pagefaults;
     comandos_["gantt"] = comandoGantt;
     comandos_["stats"] = comandoStats;
+    comandos_["gui"] = comandoGui;
 }
 
 void Cli::ejecutar() {

@@ -49,6 +49,8 @@ public:
     void set_politica_reemplazo(PoliticaReemplazo p);
     /** Hilo CLI. Toma el mutex. Reanuda el motor (pausado = false) y lo despierta. */
     void iniciar();
+    /** Hilo CLI/GUI. Toma el mutex. Solicita avanzar exactamente 1 tick si esta pausado. */
+    void solicitar_paso();
     /** Hilo CLI. Toma el mutex. El motor lo notara al inicio del siguiente tick. */
     void pausar();
     /** Hilo CLI. Toma el mutex. Marca el apagado y despierta al motor si esta esperando. */
@@ -58,6 +60,12 @@ public:
 
     /** Hilo Motor. Toma el mutex. Bloquea mientras este pausado; false si hay que terminar. */
     bool esperar_si_pausado();
+    /**
+     * Hilo Motor. Toma el mutex. Bloquea mientras este pausado y no haya pasos pendientes.
+     * Si despierta por un paso unico, es_paso = true y consume 1 paso.
+     * Devuelve false si hay que terminar.
+     */
+    bool esperar_siguiente_tick(bool& es_paso);
     /** Hilo Motor. Toma el mutex. Copia politica, quantum y ms_por_tick de forma atomica. */
     ConfigTick leer_config() const;
     /** Hilo Motor. Toma el mutex. Incrementa el reloj simulado y devuelve el nuevo valor. */
@@ -84,6 +92,7 @@ private:
     int quantum_;
     PoliticaReemplazo politica_reemplazo_;
     bool pausado_;
+    int pasos_pendientes_;
     bool apagar_;
 };
 

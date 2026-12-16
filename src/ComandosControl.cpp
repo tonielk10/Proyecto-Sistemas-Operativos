@@ -1,6 +1,7 @@
 // Comandos de control de la simulacion: start, pause, help, set_sched y set_speed.
 
 #include "../include/Comandos.h"
+#include "../include/InterfazGrafica.h"
 #include "../include/Mensajes.h"
 #include "../include/ParserEntero.h"
 #include <iostream>
@@ -75,8 +76,32 @@ void comandoHelp(const std::vector<std::string>& args, ContextoCli&) {
               << "    Muestra espera, retorno y respuesta promedio, y uso de CPU.\n"
               << "\n" << USO_HELP << "\n"
               << "    Muestra esta ayuda.\n"
+              << "\n" << USO_GUI << "\n"
+              << "    Abre la interfaz grafica (requiere compilar con 'make GUI=1').\n"
               << "\n" << USO_EXIT << "\n"
               << "    Cierra el simulador.\n";
+}
+
+void comandoGui(const std::vector<std::string>& args, ContextoCli& ctx) {
+    if (!sinParametros(args, Mensajes::USO_GUI)) return;
+#ifndef HABILITAR_GUI
+    (void)ctx;
+    std::cout << Mensajes::mensajeInfo("Interfaz grafica no habilitada. Compila con 'make GUI=1'.") << "\n";
+#else
+    if (!ctx.gui) {
+        std::cout << Mensajes::errorGeneral("La interfaz grafica no esta inicializada.") << "\n";
+        return;
+    }
+    if (ctx.gui->esta_abierta()) {
+        std::cout << Mensajes::mensajeInfo("La ventana grafica ya esta abierta.") << "\n";
+        return;
+    }
+    if (ctx.gui->abrir()) {
+        std::cout << Mensajes::mensajeOk("Ventana grafica abierta.") << "\n";
+    } else {
+        std::cout << Mensajes::errorGeneral("No se pudo abrir la ventana grafica.") << "\n";
+    }
+#endif
 }
 
 void comandoSetSched(const std::vector<std::string>& args, ContextoCli& ctx) {
