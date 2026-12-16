@@ -6,6 +6,9 @@
 #define INTERFAZ_GRAFICA_H
 
 #include <pthread.h>
+#ifdef HABILITAR_GUI
+#include <string>
+#endif
 
 struct ContextoCli;
 
@@ -32,6 +35,17 @@ public:
     /** Thread-safe. Indica si la ventana grafica esta abierta actualmente. */
     bool esta_abierta() const;
 
+#ifdef HABILITAR_GUI
+    /**
+     * Solicita al hilo GUI capturar el framebuffer en formato PPM P6 tras renderizar
+     * frames_espera frames completos. Bloquea hasta completar o agotar timeout_ms.
+     */
+    bool capturar_siguiente_frame(const std::string& ruta_ppm, int frames_espera = 4, int timeout_ms = 5000);
+
+    /** Thread-safe. Enfoca el PID indicado en TABLA DE PAGINAS en el siguiente frame. */
+    void seleccionar_pid(int pid);
+#endif
+
 private:
     static void* punto_entrada(void* arg);
     void bucle_gui();
@@ -42,6 +56,14 @@ private:
     bool hilo_creado_;
     bool abierta_;
     bool cierre_solicitado_;
+#ifdef HABILITAR_GUI
+    pthread_cond_t cond_captura_;
+    bool captura_pendiente_;
+    int captura_frames_restantes_;
+    bool captura_exito_;
+    std::string captura_ruta_;
+    int pid_solicitado_;
+#endif
 };
 
 #endif // INTERFAZ_GRAFICA_H

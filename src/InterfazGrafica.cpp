@@ -21,6 +21,7 @@
 
 #ifdef HABILITAR_GUI
 
+#include <ctime>
 #include <dirent.h>
 #include <sys/stat.h>
 
@@ -327,12 +328,22 @@ void ejecutarCargaLote(ContextoCli& ctx, EstadoGuiLocal& st, const std::string& 
 } // namespace
 
 InterfazGrafica::InterfazGrafica(ContextoCli& ctx)
-    : ctx_(ctx), hilo_(), hilo_creado_(false), abierta_(false), cierre_solicitado_(false) {
+    : ctx_(ctx),
+      hilo_(),
+      hilo_creado_(false),
+      abierta_(false),
+      cierre_solicitado_(false),
+      captura_pendiente_(false),
+      captura_frames_restantes_(0),
+      captura_exito_(false),
+      pid_solicitado_(0) {
     pthread_mutex_init(&mutex_, nullptr);
+    pthread_cond_init(&cond_captura_, nullptr);
 }
 
 InterfazGrafica::~InterfazGrafica() {
     detener_y_unir();
+    pthread_cond_destroy(&cond_captura_);
     pthread_mutex_destroy(&mutex_);
 }
 
@@ -387,6 +398,44 @@ bool InterfazGrafica::esta_abierta() const {
     return abierta_;
 }
 
+void InterfazGrafica::seleccionar_pid(int pid) {
+    Cerrojo c(mutex_);
+    pid_solicitado_ = pid;
+}
+
+bool InterfazGrafica::capturar_siguiente_frame(const std::string& ruta_ppm, int frames_espera, int timeout_ms) {
+    pthread_mutex_lock(&mutex_);
+    if (!abierta_) {
+        pthread_mutex_unlock(&mutex_);
+        return false;
+    }
+    captura_ruta_ = ruta_ppm;
+    captura_frames_restantes_ = std::max(1, frames_espera);
+    captura_exito_ = false;
+    captura_pendiente_ = true;
+
+    struct timespec ts{};
+    clock_gettime(CLOCK_REALTIME, &ts);
+    long add_ns = static_cast<long>(std::max(100, timeout_ms)) * 1000000L;
+    ts.tv_sec += add_ns / 1000000000L;
+    ts.tv_nsec += add_ns % 1000000000L;
+    if (ts.tv_nsec >= 1000000000L) {
+        ts.tv_sec += 1;
+        ts.tv_nsec -= 1000000000L;
+    }
+
+    int rc = 0;
+    while (captura_pendiente_ && abierta_ && rc == 0) {
+        rc = pthread_cond_timedwait(&cond_captura_, &mutex_, &ts);
+    }
+    bool ok = !captura_pendiente_ && captura_exito_;
+    if (captura_pendiente_) {
+        captura_pendiente_ = false;
+    }
+    pthread_mutex_unlock(&mutex_);
+    return ok;
+}
+
 void* InterfazGrafica::punto_entrada(void* arg) {
     static_cast<InterfazGrafica*>(arg)->bucle_gui();
     return nullptr;
@@ -396,6 +445,9 @@ void InterfazGrafica::bucle_gui() {
     if (!glfwInit()) {
         Cerrojo c(mutex_);
         abierta_ = false;
+        captura_pendiente_ = false;
+        captura_exito_ = false;
+        pthread_cond_broadcast(&cond_captura_);
         return;
     }
 
@@ -409,6 +461,9 @@ void InterfazGrafica::bucle_gui() {
         glfwTerminate();
         Cerrojo c(mutex_);
         abierta_ = false;
+        captura_pendiente_ = false;
+        captura_exito_ = false;
+        pthread_cond_broadcast(&cond_captura_);
         return;
     }
     glfwSetWindowSizeLimits(win, 1100, 680, GLFW_DONT_CARE, GLFW_DONT_CARE);
@@ -437,6 +492,10 @@ void InterfazGrafica::bucle_gui() {
         {
             Cerrojo c(mutex_);
             if (cierre_solicitado_) glfwSetWindowShouldClose(win, GLFW_TRUE);
+            if (pid_solicitado_ > 0) {
+                st.pid_seleccionado = pid_solicitado_;
+                pid_solicitado_ = 0;
+            }
         }
         glfwPollEvents();
 
@@ -1043,6 +1102,45 @@ void InterfazGrafica::bucle_gui() {
         glClearColor(COL_PAPEL.x, COL_PAPEL.y, COL_PAPEL.z, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
+        // Captura opcional del framebuffer antes de hacer swap
+        bool hacer_captura = false;
+        std::string ruta_captura;
+        {
+            Cerrojo c(mutex_);
+            if (captura_pendiente_) {
+                if (captura_frames_restantes_ > 1) {
+                    --captura_frames_restantes_;
+                } else {
+                    hacer_captura = true;
+                    ruta_captura = captura_ruta_;
+                }
+            }
+        }
+        if (hacer_captura) {
+            bool ok = false;
+            if (dw > 0 && dh > 0) {
+                std::vector<unsigned char> pixels(static_cast<std::size_t>(dw) * dh * 3);
+                glReadBuffer(GL_BACK);
+                glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                glReadPixels(0, 0, dw, dh, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
+                std::ofstream out(ruta_captura, std::ios::binary);
+                if (out) {
+                    out << "P6\n" << dw << " " << dh << "\n255\n";
+                    const std::size_t stride = static_cast<std::size_t>(dw) * 3;
+                    for (int y = dh - 1; y >= 0; --y) {
+                        out.write(reinterpret_cast<const char*>(pixels.data() + static_cast<std::size_t>(y) * stride),
+                                  static_cast<std::streamsize>(stride));
+                    }
+                    ok = out.good();
+                }
+            }
+            Cerrojo c(mutex_);
+            captura_pendiente_ = false;
+            captura_exito_ = ok;
+            pthread_cond_broadcast(&cond_captura_);
+        }
+
         glfwSwapBuffers(win);
     }
 
@@ -1054,6 +1152,9 @@ void InterfazGrafica::bucle_gui() {
 
     Cerrojo c(mutex_);
     abierta_ = false;
+    captura_pendiente_ = false;
+    captura_exito_ = false;
+    pthread_cond_broadcast(&cond_captura_);
 }
 
 #else
